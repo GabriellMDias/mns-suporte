@@ -119,7 +119,7 @@ const emailPrompt = text(
   "Olá! Para liberar o atendimento, informe seu e-mail corporativo.",
 );
 const codePrompt = text(
-  "Se o e-mail puder ser verificado, você receberá um código. Envie apenas o código completo, começando com MNS-. Para informar o e-mail novamente, digite *Reenviar*.",
+  "Se o e-mail puder ser verificado, você receberá um código. Envie apenas os 6 dígitos. Para informar o e-mail novamente, digite *Reenviar*.",
 );
 const pendingReply = text(
   "Rascunho confirmado. Vou enviar o chamado ao GLPI e avisar quando houver um resultado.",
@@ -632,6 +632,7 @@ export function finishVerification(
   state: Conversation,
   userId: number | undefined,
   step: "email" | "code" = "code",
+  phoneSynced?: boolean,
 ): ConversationMove {
   if (userId === undefined)
     return {
@@ -640,10 +641,16 @@ export function finishVerification(
         step === "email"
           ? codePrompt
           : text(
-              "Código inválido ou expirado. Envie o código completo ou digite *Reenviar*.",
+              "Código inválido ou expirado. Envie os 6 dígitos ou digite *Reenviar*.",
             ),
     };
   const draft = state.draft?.ownerId === userId ? state.draft : undefined;
+  const notice =
+    phoneSynced === undefined
+      ? ""
+      : phoneSynced
+        ? "Seu número também foi adicionado ao GLPI. "
+        : "Seu WhatsApp está vinculado ao MNS Suporte. Para atualizar o telefone no GLPI, fale com a TI. ";
   return {
     state: withDraft("menu", draft),
     reply: {
@@ -651,7 +658,9 @@ export function finishVerification(
       body:
         (step === "email"
           ? "Número reconhecido no GLPI. "
-          : "E-mail verificado. ") + menu.body,
+          : "E-mail verificado. ") +
+        notice +
+        menu.body,
     },
   };
 }

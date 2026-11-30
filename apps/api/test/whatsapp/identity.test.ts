@@ -128,11 +128,11 @@ it("keeps verification settings server-side, canonicalizes domains and requires 
 });
 
 it("scopes the digest to the sender, prefers the business ID, and removes other mentions", () => {
-  const code = "MNS-ABCDEFGH";
+  const code = "004271";
   expect(digest(code, first)).toHaveLength(64);
   expect(digest(code, first)).not.toBe(digest(code, second));
   expect(digest(code, first)).toBe(
-    digest(code.toLowerCase(), { ...first, senderPhone: undefined }),
+    digest(code, { ...first, senderPhone: undefined }),
   );
   expect(digest(code, first)).not.toBe(
     digest(code, { ...first, businessPhoneId: "99999" }),
@@ -146,10 +146,22 @@ it("scopes the digest to the sender, prefers the business ID, and removes other 
     type: "text",
     body: "Meu código é [código removido]",
   });
-  expect(protectIdentityCode("123456", first, codeSecret)).toEqual({
+  expect(protectIdentityCode(code, first, codeSecret, true)).toEqual({
     type: "text",
-    body: "123456",
+    body: code,
   });
+  expect(protectIdentityCode("1234567", first, codeSecret)).toEqual({
+    type: "text",
+    body: "1234567",
+  });
+  expect(
+    protectIdentityCode(code + "@company.example", first, codeSecret),
+  ).toEqual({
+    type: "text",
+    body: code + "@company.example",
+  });
+  const legacy = "MNS-ABCDEFGH";
+  expect(digest(legacy, first)).toBe(digest(legacy.toLowerCase(), first));
 });
 
 it("verifies an isolated mailbox over signed WhatsApp input and consumes the code only once", async () => {
@@ -202,7 +214,7 @@ it("verifies an isolated mailbox over signed WhatsApp input and consumes the cod
       expect(findUser).toHaveBeenCalledExactlyOnceWith(email);
       expect(sendCode).toHaveBeenCalledTimes(1);
       const code = sendCode.mock.calls[0][1];
-      expect(code).toMatch(/^MNS-[A-HJ-NP-Z2-9]{8}$/);
+      expect(code).toMatch(/^[0-9]{6}$/);
       const response = await app.inject(
         inbound("wamid.confirmation-test", code),
       );
@@ -216,7 +228,6 @@ it("verifies an isolated mailbox over signed WhatsApp input and consumes the cod
         type: "verification_code",
         digest: digest(code, first),
       });
-      expect(JSON.stringify(message.content)).not.toContain(code);
       expect(
         await service.confirmVerification(
           second,
@@ -251,6 +262,18 @@ it("verifies an isolated mailbox over signed WhatsApp input and consumes the cod
         ),
       ).toEqual({ kind: "invalid" });
       expect(await service.findVerifiedGlpiUser(first)).toBe(37);
+      const reference = "004271";
+      expect(
+        (await app.inject(inbound("wamid.numeric-support-text", reference)))
+          .statusCode,
+      ).toBe(200);
+      expect(
+        (
+          await inspection.whatsAppInboundMessage.findUniqueOrThrow({
+            where: { messageId: "wamid.numeric-support-text" },
+          })
+        ).content,
+      ).toEqual({ type: "text", body: reference });
       expect(
         await service.findVerifiedGlpiUser({ ...first, businessPhoneId: "90" }),
       ).toBeUndefined();
@@ -312,7 +335,7 @@ it("enforces attempts, expiry and shared mailbox quotas without exposing directo
 
       await service.requestVerification(first, "valid", email);
       const code = sendCode.mock.calls[0][1];
-      const wrong = code === "MNS-ABCDEFGH" ? "MNS-ABCDEFGA" : "MNS-ABCDEFGH";
+      const wrong = code === "000000" ? "000001" : "000000";
       expect(
         await service.confirmVerification(
           first,

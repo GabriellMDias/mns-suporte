@@ -4,6 +4,15 @@
     "title": "ADR-0010: Establish Observability, Logging, Tracing, Metrics, and Error Reporting Strategy",
     "group": "Decisions",
     "kind": "repository",
+    "heading": "Context",
+    "anchor": "context",
+    "text": "Context\nOrion requires a concrete observability strategy before production-oriented backend implementation proceeds further.\nThe strategy must support applications ranging from small deployments to large distributed systems while preserving the ability to choose different observability backends according to product, hosting, regulatory, operational, and cost requirements.\nObservability must provide enough information to understand:\nwhether a system is healthy;\nwhat failed;\nwhere a failure occurred;\nhow requests move through the system;\nwhich dependencies contributed to latency;\nhow infrastructure and application behavior change over time;\nwhether important operational thresholds are being approached;\nhow logs from different components relate to the same request or distributed operation.\nOrion has already selected Pino as the structured logging implementation for the Fastify runtime.\nThat decision establishes the technical logger but does not define:\nlog structure;\ncorrelation semantics;\nredaction;\ntracing;\nmetrics;\ntelemetry propagation;\nsampling;\nexporting;\nerror reporting;\nobservability backend selection.\nOrion must also avoid coupling application code to a specific monitoring vendor.\nA project may eventually use systems such as Grafana, Datadog, Honeycomb, New Relic, Azure Monitor, cloud-provider-native tooling, or another compatible platform.\nThe application architecture should not need to change merely because the telemetry destination changes.\nObservability must also remain distinct from business audit history.\nOperational logs and traces are optimized for diagnostics, reliability, and performance investigation.\nAudit history may require different guarantees around persistence, retention, authorization, immutability, and business semantics.\nThese responsibilities must not be conflated.\n"
+  },
+  {
+    "id": "repository/docs/adr/0010-establish-observability-logging-tracing-metrics-and-error-reporting-strategy",
+    "title": "ADR-0010: Establish Observability, Logging, Tracing, Metrics, and Error Reporting Strategy",
+    "group": "Decisions",
+    "kind": "repository",
     "heading": "Decision",
     "anchor": "decision",
     "text": "Decision\nOrion will use **OpenTelemetry as its primary observability standard for distributed tracing and metrics**.\nOrion will continue to use **Pino as its structured application logging implementation**.\nThe default observability model is:\ntraces\n    → OpenTelemetry\n\nmetrics\n    → OpenTelemetry\n\napplication logs\n    → Pino\n\ntelemetry transport\n    → OTLP\n\nproduction telemetry routing\n    → OpenTelemetry Collector preferred\n\nobservability backend\n    → deployment-specific\n\nNo observability backend or SaaS vendor will be selected globally by the Orion foundation.\n"
@@ -1195,41 +1204,5 @@
     "heading": "Fork or shared-history repository with Orion as origin",
     "anchor": "fork-or-shared-history-repository-with-orion-as-origin",
     "text": "Fork or shared-history repository with Orion as `origin`\nWorking directly from a fork or clone that still pushes to Orion risks product work reaching the canonical repository, couples project pull requests and settings to Orion, and blurs project and foundation history.\n"
-  },
-  {
-    "id": "repository/docs/adr/0014-derive-projects-from-orion-through-git-ancestry-with-recorded-provenance",
-    "title": "ADR-0014: Derive Projects from Orion through Git Ancestry with Recorded Provenance",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Automatic updater that overwrites or patches foundation files",
-    "anchor": "automatic-updater-that-overwrites-or-patches-foundation-files",
-    "text": "Automatic updater that overwrites or patches foundation files\nAn updater could replace foundation files mechanically, but it would silently overwrite product changes or resolve semantic conflicts without review. Upgrades are engineering changes and remain reviewable merges.\n"
-  },
-  {
-    "id": "repository/docs/adr/0014-derive-projects-from-orion-through-git-ancestry-with-recorded-provenance",
-    "title": "ADR-0014: Derive Projects from Orion through Git Ancestry with Recorded Provenance",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Deleting the reference implementation during initialization",
-    "anchor": "deleting-the-reference-implementation-during-initialization",
-    "text": "Deleting the reference implementation during initialization\nA scripted removal would have to change application code, tests, migrations, generated OpenAPI/SDK/database references, documentation, and portal data together, and would conflict with every later Orion change to those files. Retaining it with a recorded, validated disposition is smaller and safer.\n"
-  },
-  {
-    "id": "repository/docs/adr/0014-derive-projects-from-orion-through-git-ancestry-with-recorded-provenance",
-    "title": "ADR-0014: Derive Projects from Orion through Git Ancestry with Recorded Provenance",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Consequences",
-    "anchor": "consequences",
-    "text": "Consequences\n"
-  },
-  {
-    "id": "repository/docs/adr/0014-derive-projects-from-orion-through-git-ancestry-with-recorded-provenance",
-    "title": "ADR-0014: Derive Projects from Orion through Git Ancestry with Recorded Provenance",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Positive",
-    "anchor": "positive",
-    "text": "Positive\nEach project is independent while retaining a verifiable relationship to Orion.\nAccidental pushes to the canonical repository fail locally, and upstream changes enter projects only through reviewed merges.\nProvenance, inherited-state boundaries, and the reference implementation's status are explicit and checked.\n"
   }
 ]

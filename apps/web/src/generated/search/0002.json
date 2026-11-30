@@ -4,6 +4,15 @@
     "title": "ADR-0006: Select Prisma ORM for Database Access and Migrations",
     "group": "Decisions",
     "kind": "repository",
+    "heading": "db push",
+    "anchor": "db-push",
+    "text": "`db push`\n`prisma db push` will **not be part of Orion's canonical database-evolution workflow** for durable application development.\nThe normal Orion development path will use versioned migrations from the beginning.\n`db push` may be used only in explicitly disposable experimentation or tooling contexts where migration history is intentionally irrelevant.\nIt must not be used to evolve production, staging, shared durable development environments, or other databases whose migration history must remain reproducible.\n"
+  },
+  {
+    "id": "repository/docs/adr/0006-select-prisma-orm-for-database-access-and-migrations",
+    "title": "ADR-0006: Select Prisma ORM for Database Access and Migrations",
+    "group": "Decisions",
+    "kind": "repository",
     "heading": "PostgreSQL-specific features",
     "anchor": "postgresql-specific-features",
     "text": "PostgreSQL-specific features\nOrion will not restrict PostgreSQL usage to the subset of features representable by Prisma.\nWhen a required PostgreSQL feature is unsupported or incompletely represented by Prisma Schema Language, the feature may be implemented through a reviewed custom SQL migration.\nExamples may include:\nPostgreSQL extensions;\nspecialized constraints;\nspecialized indexes;\ntriggers;\nviews;\ndatabase functions;\ncustom database types;\nother PostgreSQL-native capabilities.\nSuch SQL becomes part of the versioned migration history and therefore part of the canonical database evolution.\n"
@@ -1015,14 +1024,5 @@
     "heading": "ADR-0010: Establish Observability, Logging, Tracing, Metrics, and Error Reporting Strategy",
     "anchor": "adr-0010-establish-observability-logging-tracing-metrics-and-error-reporting-strategy",
     "text": "ADR-0010: Establish Observability, Logging, Tracing, Metrics, and Error Reporting Strategy\n**Status:** accepted\n**Date:** 2026-09-23\n"
-  },
-  {
-    "id": "repository/docs/adr/0010-establish-observability-logging-tracing-metrics-and-error-reporting-strategy",
-    "title": "ADR-0010: Establish Observability, Logging, Tracing, Metrics, and Error Reporting Strategy",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Context",
-    "anchor": "context",
-    "text": "Context\nOrion requires a concrete observability strategy before production-oriented backend implementation proceeds further.\nThe strategy must support applications ranging from small deployments to large distributed systems while preserving the ability to choose different observability backends according to product, hosting, regulatory, operational, and cost requirements.\nObservability must provide enough information to understand:\nwhether a system is healthy;\nwhat failed;\nwhere a failure occurred;\nhow requests move through the system;\nwhich dependencies contributed to latency;\nhow infrastructure and application behavior change over time;\nwhether important operational thresholds are being approached;\nhow logs from different components relate to the same request or distributed operation.\nOrion has already selected Pino as the structured logging implementation for the Fastify runtime.\nThat decision establishes the technical logger but does not define:\nlog structure;\ncorrelation semantics;\nredaction;\ntracing;\nmetrics;\ntelemetry propagation;\nsampling;\nexporting;\nerror reporting;\nobservability backend selection.\nOrion must also avoid coupling application code to a specific monitoring vendor.\nA project may eventually use systems such as Grafana, Datadog, Honeycomb, New Relic, Azure Monitor, cloud-provider-native tooling, or another compatible platform.\nThe application architecture should not need to change merely because the telemetry destination changes.\nObservability must also remain distinct from business audit history.\nOperational logs and traces are optimized for diagnostics, reliability, and performance investigation.\nAudit history may require different guarantees around persistence, retention, authorization, immutability, and business semantics.\nThese responsibilities must not be conflated.\n"
   }
 ]

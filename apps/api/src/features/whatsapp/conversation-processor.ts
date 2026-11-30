@@ -333,12 +333,16 @@ export function createConversationProcessor(
         message.messageId,
         input.body,
       );
-    if (action === "CONFIRM_CODE" && input?.type === "verification_code")
-      await identity.confirmVerification(
-        message,
-        message.messageId,
-        input.digest,
-      );
+    const confirmation =
+      action === "CONFIRM_CODE" && input?.type === "verification_code"
+        ? await identity.confirmVerification(
+            message,
+            message.messageId,
+            input.digest,
+          )
+        : undefined;
+    const phoneSync =
+      confirmation?.kind === "verified" ? confirmation.phoneSync : undefined;
 
     await store.$transaction(async (tx) => {
       const now = clock();
@@ -388,6 +392,12 @@ export function createConversationProcessor(
           state,
           userId,
           action === "REQUEST_CODE" ? "email" : "code",
+          confirmation?.kind === "verified" &&
+            confirmation.glpiUserId === userId &&
+            phoneSync &&
+            phoneSync !== "already_present"
+            ? phoneSync === "updated"
+            : undefined,
         ),
         now,
       );

@@ -90,6 +90,80 @@ it("requires a unique exact match across the three GLPI phone fields", async () 
   expect(fetchGlpi).toHaveBeenCalledTimes(requests);
 });
 
+it.each([
+  { mobile: null, phone2: null, field: "mobile", result: "updated" },
+  { mobile: "5521980000000", phone2: null, field: "phone2", result: "updated" },
+  {
+    mobile: "5521980000000",
+    phone2: "5521980000001",
+    field: undefined,
+    result: "needs_review",
+  },
+  {
+    mobile: null,
+    phone2: "(11) 99000-0100",
+    field: undefined,
+    result: "already_present",
+  },
+] as const)(
+  "adds only an available GLPI phone field ($result, $field)",
+  async ({ mobile, phone2, field, result }) => {
+    const contact = {
+      id: 37,
+      phone: null,
+      mobile,
+      phone2,
+      is_active: 1,
+      is_deleted: 0,
+    };
+    const fetchGlpi = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ session_token: "test-session" }))
+      .mockResolvedValueOnce(page(0, []))
+      .mockResolvedValueOnce(Response.json(contact));
+    if (field) {
+      fetchGlpi
+        .mockRejectedValueOnce(new Error("Simulated lost write response"))
+        .mockResolvedValueOnce(
+          Response.json({ ...contact, [field]: "+5511990000100" }),
+        );
+    }
+    const client = createGlpiClient(config, fetchGlpi);
+    expect(await client.syncVerifiedUserPhone("5511990000100", 37)).toBe(
+      result,
+    );
+    const search = requestUrl(fetchGlpi.mock.calls[1][0]);
+    expect(search.searchParams.has("criteria[1][field]")).toBe(false);
+    const writes = fetchGlpi.mock.calls.filter(
+      ([, init]) => init?.method === "PUT",
+    );
+    expect(writes).toHaveLength(field ? 1 : 0);
+    if (field) {
+      const [[target, init]] = writes;
+      expect(requestUrl(target).pathname).toBe("/itsm/apirest.php/User/37");
+      expect(init?.body).toBe(
+        JSON.stringify({ input: { id: 37, [field]: "+5511990000100" } }),
+      );
+    }
+  },
+);
+
+it("leaves GLPI unchanged when a different account already has the number", async () => {
+  const fetchGlpi = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ session_token: "test-session" }))
+    .mockResolvedValueOnce(
+      page(1, [
+        { "2": 48, "6": null, "8": 0, "10": null, "11": "(11) 99000-0100" },
+      ]),
+    );
+  const client = createGlpiClient(config, fetchGlpi);
+  expect(await client.syncVerifiedUserPhone("5511990000100", 37)).toBe(
+    "needs_review",
+  );
+  expect(fetchGlpi).toHaveBeenCalledTimes(2);
+});
+
 it("scopes open ticket pages and verifies the requester of every candidate before returning it", async () => {
   function providerResponse(input: Parameters<typeof fetch>[0]) {
     const url = requestUrl(input);

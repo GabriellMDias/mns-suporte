@@ -15,7 +15,11 @@ import {
   identityAdminOperations,
   registerIdentityAdministration,
 } from "./identity-admin-routes.js";
-import { protectIdentityCode } from "./identity-code.js";
+import {
+  mayContainNumericIdentityCode,
+  protectIdentityCode,
+  scopeOf,
+} from "./identity-code.js";
 import { createPostgresIdentityRepository } from "./identity-repository.js";
 import { createIdentityVerification } from "./identity-service.js";
 import {
@@ -40,7 +44,32 @@ export const whatsAppModule: ApiModule = {
         registerIdentityAdministration(app, store, verifier);
         registerWhatsAppWebhook(app, config, async ({ messages, statuses }) => {
           await store.$transaction(async (transaction) => {
-            if (messages.length > 0)
+            if (messages.length > 0) {
+              // A six-digit number may also be ordinary support text.
+              const numericScopes = new Set<string>();
+              for (const message of messages) {
+                if (
+                  message.content.type !== "text" ||
+                  !mayContainNumericIdentityCode(message.content.body)
+                )
+                  continue;
+                const scope = scopeOf(message);
+                if (scope) numericScopes.add(scope);
+              }
+              const verifiedScopes = new Set(
+                numericScopes.size > 0
+                  ? (
+                      await transaction.whatsAppVerifiedIdentity.findMany({
+                        where: {
+                          scopeKey: { in: [...numericScopes] },
+                          expiresAt: { gt: new Date() },
+                          revokedAt: null,
+                        },
+                        select: { scopeKey: true },
+                      })
+                    ).map(({ scopeKey }) => scopeKey)
+                  : [],
+              );
               await transaction.whatsAppInboundMessage.createMany({
                 data: [...messages]
                   .sort((left, right) =>
@@ -54,11 +83,13 @@ export const whatsAppModule: ApiModule = {
                             message.content.body,
                             message,
                             config.verificationCodeSecret,
+                            verifiedScopes.has(scopeOf(message) ?? ""),
                           )
                         : message.content,
                   })),
                 skipDuplicates: true,
               });
+            }
             await applyWhatsAppDeliveryStatuses(
               transaction,
               config.phoneNumberId,
@@ -86,6 +117,20 @@ export const whatsAppModule: ApiModule = {
             },
             undefined,
             glpi.isUniqueActiveUserPhone,
+            async (phone, userId) => {
+              try {
+                const result = await glpi.syncVerifiedUserPhone(phone, userId);
+                if (result === "unavailable" || result === "needs_review")
+                  app.log.warn(
+                    { outcome: result },
+                    "whatsapp_glpi_phone_sync_incomplete",
+                  );
+                return result;
+              } catch {
+                app.log.warn("whatsapp_glpi_phone_sync_incomplete");
+                return "unavailable";
+              }
+            },
           );
           const conversationOptions = {
             businessPhoneId: config.phoneNumberId,

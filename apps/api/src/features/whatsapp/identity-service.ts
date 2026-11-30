@@ -19,6 +19,8 @@ type DirectoryLookup = (
 >;
 type CodeSender = (email: string, code: string) => Promise<void>;
 type DirectoryPhoneMatch = (phone: string, userId: number) => Promise<boolean>;
+export type PhoneSyncResult =
+  "updated" | "already_present" | "needs_review" | "unavailable";
 type Confirmation =
   { kind: "verified"; glpiUserId: number } | { kind: "invalid" | "duplicate" };
 type Receipt = { scopeKey: string; eventKey: string; now: Date };
@@ -65,6 +67,10 @@ export function createIdentityVerification(
   sendCode: CodeSender,
   clock = () => new Date(),
   matchesDirectoryPhone?: DirectoryPhoneMatch,
+  syncDirectoryPhone?: (
+    phone: string,
+    userId: number,
+  ) => Promise<PhoneSyncResult>,
 ) {
   const domains = new Set(config.allowedEmailDomains);
   return {
@@ -136,12 +142,12 @@ export function createIdentityVerification(
       messenger: MessengerIdentity,
       inboundId: string,
       digest: string | undefined,
-    ): Promise<Confirmation> {
+    ): Promise<Confirmation & { phoneSync?: PhoneSyncResult }> {
       const scopeKey = scopeOf(messenger);
       if (!scopeKey || !digest || !/^[a-f0-9]{64}$/.test(digest))
         return { kind: "invalid" };
       const now = clock();
-      return repository.confirm({
+      const result = await repository.confirm({
         scopeKey,
         eventKey: identityEventKey(scopeKey, inboundId),
         now,
@@ -149,6 +155,18 @@ export function createIdentityVerification(
         phoneLastFour: phoneSuffix(messenger),
         linkExpiresAt: new Date(now.getTime() + linkLifetime),
       });
+      if (result.kind !== "verified" || !syncDirectoryPhone) return result;
+      const phone = messenger.senderPhone;
+      if (!phone) return { ...result, phoneSync: "needs_review" };
+      if (
+        (await repository.findVerifiedUser(scopeKey, clock())) !==
+        result.glpiUserId
+      )
+        return result;
+      return {
+        ...result,
+        phoneSync: await syncDirectoryPhone(phone, result.glpiUserId),
+      };
     },
 
     async findVerifiedGlpiUser(
