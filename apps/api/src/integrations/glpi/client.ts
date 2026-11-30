@@ -9,6 +9,7 @@ import {
   phoneDirectoryQuery,
   positiveId,
   readDirectoryPage,
+  readPhoneContact,
   readPhoneDirectoryPage,
 } from "./directory.js";
 import {
@@ -32,6 +33,8 @@ type DirectoryResult =
   | { kind: "found"; userId: number }
   | { kind: "not_found" | "ambiguous" }
   | { kind: "unavailable"; reason: RequestFailure | "directory_limit" };
+export type DirectoryPhoneSync =
+  "updated" | "already_present" | "needs_review" | "unavailable";
 type CreateTicketResult =
   | { kind: "created"; ticketId: number }
   | { kind: "not_sent"; reason: RequestFailure | "invalid_input" }
@@ -51,6 +54,8 @@ type Ticket = Readonly<{
 }>;
 type Operation =
   | { path: "search/User"; query: URLSearchParams }
+  | { path: `User/${number}`; query: URLSearchParams }
+  | { path: `User/${number}`; input: object; method: "PUT" }
   | { path: "search/Ticket"; query: URLSearchParams }
   | { path: `Ticket/${number}`; query: URLSearchParams }
   | {
@@ -235,6 +240,7 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
     authHeaders: Record<string, string>,
     input?: object,
     budget?: AbortSignal,
+    method = input === undefined ? "GET" : "POST",
   ): Promise<HttpResult> {
     const multipart = input instanceof FormData;
     const requestTimeout = AbortSignal.timeout(multipart ? 16_000 : 3500);
@@ -244,7 +250,7 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
     let response: Response;
     try {
       response = await fetchGlpi(url, {
-        method: input === undefined ? "GET" : "POST",
+        method,
         headers: {
           accept: "application/json",
           ...(multipart ? {} : { "content-type": "application/json" }),
@@ -315,6 +321,7 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
         { "session-token": session.session.token },
         "input" in operation ? operation.input : undefined,
         budget,
+        "method" in operation ? operation.method : undefined,
       );
       if (!sessionExpired(reply)) return reply;
       // A late response using an old session must not evict a newer one.
@@ -331,8 +338,8 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
     ) =>
       | { total: number; candidates: { id: number; matches: boolean }[] }
       | undefined,
+    budget = AbortSignal.timeout(8000),
   ): Promise<DirectoryResult> {
-    const budget = AbortSignal.timeout(8000);
     let offset = 0;
     let expectedTotal: number | undefined;
     let match: number | undefined;
@@ -377,6 +384,19 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
     return { kind: "unavailable", reason: "directory_limit" };
   }
 
+  function searchDirectoryPhone(
+    phone: string,
+    activeOnly: boolean,
+    budget?: AbortSignal,
+  ) {
+    return searchDirectory(
+      (offset) => phoneDirectoryQuery(phone, offset, pageSize, activeOnly),
+      (payload, offset) =>
+        readPhoneDirectoryPage(payload, offset, pageSize, phone, activeOnly),
+      budget,
+    );
+  }
+
   return {
     async findActiveUserByEmail(input: string) {
       const email = normalizeEmail(input);
@@ -406,12 +426,53 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
       expectedUserId: number,
     ) {
       if (!isSupportedSenderPhone(phone)) return false;
-      const result = await searchDirectory(
-        (offset) => phoneDirectoryQuery(phone, offset, pageSize),
-        (payload, offset) =>
-          readPhoneDirectoryPage(payload, offset, pageSize, phone),
-      );
+      const result = await searchDirectoryPhone(phone, true);
       return result.kind === "found" && result.userId === expectedUserId;
+    },
+
+    async syncVerifiedUserPhone(
+      this: void,
+      phone: string,
+      userId: number,
+    ): Promise<DirectoryPhoneSync> {
+      if (!isSupportedSenderPhone(phone) || !positiveId(userId))
+        return "needs_review";
+      const budget = AbortSignal.timeout(12_000);
+      const match = await searchDirectoryPhone(phone, false, budget);
+      if (match.kind === "unavailable") return "unavailable";
+      if (
+        match.kind === "ambiguous" ||
+        (match.kind === "found" && match.userId !== userId)
+      )
+        return "needs_review";
+
+      const path = `User/${userId}` as const;
+      const query = new URLSearchParams({ get_hateoas: "false" });
+      async function readContact() {
+        const reply = await run({ path, query }, budget);
+        return reply.kind === "response" && reply.status === 200
+          ? readPhoneContact(reply.body, userId, phone)
+          : undefined;
+      }
+      const current = await readContact();
+      if (!current) return "unavailable";
+      if (!current.active) return "needs_review";
+      if (current.present) return "already_present";
+      if (!current.freeField || match.kind !== "not_found")
+        return "needs_review";
+
+      // Record only the selected field. Re-read after any write outcome.
+      const write = await run(
+        {
+          path,
+          method: "PUT",
+          input: { id: userId, [current.freeField]: "+" + phone },
+        },
+        budget,
+      );
+      if (write.kind === "not_sent") return "unavailable";
+      const updated = await readContact();
+      return updated?.active && updated.present ? "updated" : "unavailable";
     },
 
     async readOwnedTickets(

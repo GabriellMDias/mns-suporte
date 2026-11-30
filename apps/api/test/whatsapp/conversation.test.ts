@@ -623,6 +623,8 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
       const wiredPhone = "20202";
       const wiredScope = scopeOf({ ...sender, businessPhoneId: wiredPhone })!;
       const account = "piloto@company.example";
+      const signedPhone = "5511990000100";
+      let storedMobile: string | null = null;
       const templateName = "mns_chamado_encerrado_v1";
       const notificationId = "wamid.synthetic-closure";
       let wiredDraftId: string;
@@ -666,6 +668,8 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
         if (url.pathname.endsWith("/initSession"))
           return Response.json({ session_token: "synthetic-session" });
         if (url.pathname.endsWith("/search/User")) {
+          if (url.searchParams.has("criteria[0][criteria][0][field]"))
+            return Response.json({ totalcount: 0, count: 0, data: [] });
           expect(url.searchParams.get("criteria[0][value]")).toBe(account);
           return Response.json({
             totalcount: 2,
@@ -674,6 +678,25 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
               { "2": 37, "5": account, "8": 1 },
               { "2": 93, "5": "outro." + account, "8": 1 },
             ],
+          });
+        }
+        if (url.pathname.endsWith("/User/37")) {
+          if (request.method === "PUT") {
+            expect(storedMobile).toBeNull();
+            expect(await request.json()).toEqual({
+              input: { id: 37, mobile: "+" + signedPhone },
+            });
+            storedMobile = "+" + signedPhone;
+            return Response.json([{ "37": true }]);
+          }
+          expect(request.method).toBe("GET");
+          return Response.json({
+            id: 37,
+            is_active: 1,
+            is_deleted: 0,
+            phone: null,
+            phone2: null,
+            mobile: storedMobile,
           });
         }
         if (url.pathname.endsWith("/search/Ticket")) {
@@ -864,9 +887,14 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
         await vi.waitFor(() => expect(relay).toHaveBeenCalledTimes(1));
         const [recipient, receivedCode] = relay.mock.calls[0];
         expect(recipient).toBe(account);
-        expect(await step("verification", receivedCode)).toContain(
-          "E-mail verificado",
+        const verification = await consult("wamid.pilot-verification", {
+          ...metaText(receivedCode),
+          from: signedPhone,
+        });
+        expect(verification.body).toContain(
+          "Seu número também foi adicionado ao GLPI",
         );
+        expect(storedMobile).toBe("+" + signedPhone);
         expect(await step("intake", "Abrir chamado")).toContain(
           "título do chamado",
         );

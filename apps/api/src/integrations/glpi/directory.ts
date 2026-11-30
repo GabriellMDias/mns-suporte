@@ -26,11 +26,20 @@ const emailRow = Type.Object({
 });
 const phoneOptionIds = ["6", "10", "11"] as const;
 const phoneValue = Type.Union([Type.String(), Type.Null()]);
+const activeFlag = activeUser["8"];
 const phoneRow = Type.Object({
   ...activeUser,
   "6": phoneValue,
   "10": phoneValue,
   "11": phoneValue,
+});
+const phoneContact = Type.Object({
+  id: nonnegativeInteger,
+  is_active: activeFlag,
+  is_deleted: activeFlag,
+  phone: phoneValue,
+  mobile: phoneValue,
+  phone2: phoneValue,
 });
 
 const whatsAppBrazilianPhone = /^55[1-9][0-9][2-9][0-9]{7,8}$/;
@@ -73,12 +82,9 @@ export function phoneDirectoryQuery(
   phone: string,
   start: number,
   size: number,
+  activeOnly = true,
 ) {
   const query = new URLSearchParams({
-    "criteria[1][link]": "AND",
-    "criteria[1][field]": "8",
-    "criteria[1][searchtype]": "equals",
-    "criteria[1][value]": "1",
     "forcedisplay[0]": "2",
     "forcedisplay[1]": "8",
     is_deleted: "false",
@@ -94,6 +100,12 @@ export function phoneDirectoryQuery(
     query.set(criterion + "[value]", phone.slice(-4));
     query.set("forcedisplay[" + (index + 2) + "]", field);
   }
+  if (activeOnly) {
+    query.set("criteria[1][link]", "AND");
+    query.set("criteria[1][field]", "8");
+    query.set("criteria[1][searchtype]", "equals");
+    query.set("criteria[1][value]", "1");
+  }
   return query;
 }
 
@@ -108,6 +120,30 @@ function matchesBrazilianPhone(value: string, sender: string): boolean {
   const canonical =
     digits.length <= 11 ? "55" + digits : digits.replace(/^00/, "");
   return canonical === sender;
+}
+
+function affirmative(value: unknown): boolean {
+  return value === true || value === 1 || value === "1";
+}
+
+export function readPhoneContact(
+  payload: unknown,
+  userId: number,
+  phone: string,
+) {
+  if (!Value.Check(phoneContact, payload) || positiveId(payload.id) !== userId)
+    return undefined;
+  const active =
+    affirmative(payload.is_active) && !affirmative(payload.is_deleted);
+  const present = [payload.phone, payload.mobile, payload.phone2].some(
+    (value) => value !== null && matchesBrazilianPhone(value, phone),
+  );
+  const freeField = !payload.mobile?.trim()
+    ? "mobile"
+    : !payload.phone2?.trim()
+      ? "phone2"
+      : undefined;
+  return { active, present, freeField };
 }
 
 function pageRows(data: unknown): unknown[] | undefined {
@@ -134,7 +170,7 @@ export function readDirectoryPage(
     if (!Value.Check(emailRow, row)) return undefined;
     const id = positiveId(row["2"]);
     if (!id) return undefined;
-    const active = row["8"] === true || row["8"] === 1 || row["8"] === "1";
+    const active = affirmative(row["8"]);
     const emails = Array.isArray(row["5"]) ? row["5"] : [row["5"]];
     candidates.push({ id, active, emails });
   }
@@ -146,6 +182,7 @@ export function readPhoneDirectoryPage(
   start: number,
   pageSize: number,
   sender: string,
+  activeOnly = true,
 ) {
   const page = readSearchPage(payload, start, pageSize);
   if (!page) return undefined;
@@ -154,9 +191,8 @@ export function readPhoneDirectoryPage(
     if (!Value.Check(phoneRow, row)) return undefined;
     const id = positiveId(row["2"]);
     if (!id) return undefined;
-    const active = row["8"] === true || row["8"] === 1 || row["8"] === "1";
     const matches =
-      active &&
+      (!activeOnly || affirmative(row["8"])) &&
       phoneOptionIds.some((field) => {
         const value = row[field];
         return value !== null && matchesBrazilianPhone(value, sender);

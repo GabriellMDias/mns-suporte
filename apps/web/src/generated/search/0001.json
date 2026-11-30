@@ -4,6 +4,15 @@
     "title": "Web Application",
     "group": "Workspace guides",
     "kind": "repository",
+    "heading": "Web Application",
+    "anchor": "web-application",
+    "text": "Web Application\n[Setup](../../docs/setup.md) · [Generated API](../../docs/generated/api/openapi.json) · [Living documentation](../../docs/architecture/living-documentation.md) · [Validation](../../docs/validation.md)\nThis React/Vite application provides the application shell, a home page, composed product [modules](#modules), and the Living Documentation Portal. It calls the API only through the generated workspace SDK (`packages/sdk`). TanStack Router owns navigation and shareable state in the URL, TanStack Query owns API state, and React owns temporary form/interaction state. The API remains the authority for authorization and business rules.\n"
+  },
+  {
+    "id": "repository/apps/web/README",
+    "title": "Web Application",
+    "group": "Workspace guides",
+    "kind": "repository",
     "heading": "Find the owning implementation",
     "anchor": "find-the-owning-implementation",
     "text": "Find the owning implementation\nConcern\nSource\nShell, shared routes, and home page\n[`src/shell.tsx`](src/shell.tsx), [`src/home.tsx`](src/home.tsx), [`src/main.tsx`](src/main.tsx)\nModule composition\n[`src/modules.tsx`](src/modules.tsx), [`src/module-navigation.tsx`](src/module-navigation.tsx)\nAPI client and failure wording\n[`src/api-client.ts`](src/api-client.ts)\nClient configuration and build identity\n[`src/config.ts`](src/config.ts), [`vite.config.ts`](vite.config.ts), [`scripts/project-identity.ts`](scripts/project-identity.ts)\nExported shared components and canonical examples\n[`src/components.tsx`](src/components.tsx), [`src/components.docs.json`](src/components.docs.json)\nComponent styling and product theme hooks\n[`src/ui.css`](src/ui.css) under [component design practices](../../docs/architecture/web-components.md#styling-themes-and-accessibility)\nDocumentation presentation\n[`src/documentation.tsx`](src/documentation.tsx) under [portal ownership](../../docs/architecture/living-documentation.md)\n"
@@ -925,14 +934,5 @@
     "heading": "Migration tooling",
     "anchor": "migration-tooling",
     "text": "Migration tooling\nOrion will use **Prisma Migrate** as its primary migration-generation and deployment tooling.\nDatabase evolution will be represented through version-controlled SQL migration files.\nThe normal development flow is:\nchange persistence schema\n    ↓\ngenerate migration\n    ↓\ninspect generated SQL\n    ↓\nadjust SQL when necessary\n    ↓\nvalidate migration\n    ↓\ncommit schema and migration\n\nGenerated migrations must be reviewed before they become part of released migration history.\nGenerated SQL is not assumed to be operationally safe merely because it was produced by Prisma.\nMigrations involving large tables, backfills, constraint changes, destructive operations, compatibility periods, or zero-downtime requirements may require manually edited or multi-step SQL migrations.\nOrion's existing migration policy remains authoritative:\nreleased migration history\n    → immutable\n\nunreleased development migration history\n    → refinable\n\nBefore release, migrations may be regenerated, consolidated, reordered, or removed when doing so produces a smaller coherent migration history and no durable environment depends on the previous history.\nAfter a migration reaches an environment whose migration history is considered durable, changes must be represented by new migrations.\n"
-  },
-  {
-    "id": "repository/docs/adr/0006-select-prisma-orm-for-database-access-and-migrations",
-    "title": "ADR-0006: Select Prisma ORM for Database Access and Migrations",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "db push",
-    "anchor": "db-push",
-    "text": "`db push`\n`prisma db push` will **not be part of Orion's canonical database-evolution workflow** for durable application development.\nThe normal Orion development path will use versioned migrations from the beginning.\n`db push` may be used only in explicitly disposable experimentation or tooling contexts where migration history is intentionally irrelevant.\nIt must not be used to evolve production, staging, shared durable development environments, or other databases whose migration history must remain reproducible.\n"
   }
 ]

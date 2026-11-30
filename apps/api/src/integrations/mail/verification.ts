@@ -30,7 +30,7 @@ export function createVerificationMailer(config: VerificationSmtpConfig) {
         text:
           "Seu código para verificar o WhatsApp no MNS Suporte é " +
           code +
-          ". Responda com o código completo no WhatsApp. Ele vale por 10 minutos. Se você não pediu este código, ignore este e-mail.",
+          ". Envie apenas os 6 dígitos no WhatsApp. O código vale por 10 minutos. Se você não pediu este código, ignore este e-mail.",
         signal: AbortSignal.timeout(8000),
       });
       if (result.accepted.length !== 1)

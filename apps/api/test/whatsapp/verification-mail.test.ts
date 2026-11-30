@@ -36,7 +36,7 @@ it("requires STARTTLS before SMTP authentication or sending a code", async () =>
       from: "support@company.example",
     });
     await expect(
-      sendCode("employee@company.example", "MNS-ABCDEFGH"),
+      sendCode("employee@company.example", "004271"),
     ).rejects.toThrow("Verification email delivery could not be confirmed");
     expect(commands).toContain("STARTTLS");
     expect(commands).not.toContain("AUTH");

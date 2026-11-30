@@ -1,4 +1,5 @@
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomInt } from "node:crypto";
+import { normalizeEmail } from "../../email-address.js";
 
 export type MessengerIdentity = Readonly<{
   businessPhoneId: string;
@@ -6,10 +7,11 @@ export type MessengerIdentity = Readonly<{
   senderPhone?: string | null;
 }>;
 
-const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const codePattern = "MNS-[" + alphabet + "]{8}";
-const exactCode = new RegExp("^" + codePattern + "$", "i");
-const mentionedCode = new RegExp(codePattern, "gi");
+const exactNumericCode = /^[0-9]{6}$/u;
+const mentionedNumericCode = /(?<![0-9])[0-9]{6}(?![0-9])/gu;
+// Pending codes from the preceding release remain valid until they expire.
+const exactLegacyCode = /^MNS-[A-HJ-NP-Z2-9]{8}$/iu;
+const mentionedLegacyCode = /MNS-[A-HJ-NP-Z2-9]{8}/giu;
 
 export function scopeOf(messenger: MessengerIdentity): string | undefined {
   const address = messenger.senderBusinessId
@@ -24,8 +26,11 @@ export function scopeOf(messenger: MessengerIdentity): string | undefined {
 }
 
 export function newIdentityCode(): string {
-  const characters = Array.from(randomBytes(8), (byte) => alphabet[byte & 31]);
-  return "MNS-" + characters.join("");
+  return String(randomInt(1_000_000)).padStart(6, "0");
+}
+
+export function mayContainNumericIdentityCode(body: string): boolean {
+  return body.search(mentionedNumericCode) !== -1 && !normalizeEmail(body);
 }
 
 export function identityCodeDigest(
@@ -42,11 +47,15 @@ export function protectIdentityCode(
   body: string,
   messenger: MessengerIdentity,
   secret: string | undefined,
+  alreadyVerified = false,
 ):
   | { type: "text"; body: string }
   | { type: "verification_code"; digest?: string } {
   const candidate = body.trim();
-  if (exactCode.test(candidate)) {
+  if (
+    exactLegacyCode.test(candidate) ||
+    (!alreadyVerified && exactNumericCode.test(candidate))
+  ) {
     const scope = scopeOf(messenger);
     return {
       type: "verification_code",
@@ -55,8 +64,12 @@ export function protectIdentityCode(
         : {}),
     };
   }
+  const text = body.replace(mentionedLegacyCode, "[código removido]");
   return {
     type: "text",
-    body: body.replace(mentionedCode, "[código removido]"),
+    body:
+      !alreadyVerified && mayContainNumericIdentityCode(text)
+        ? text.replace(mentionedNumericCode, "[código removido]")
+        : text,
   };
 }

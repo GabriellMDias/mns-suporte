@@ -32,6 +32,8 @@ The V1 denominator is the number of rows in [V1 work](#v1-work). Count a row as 
 
 ## Plan changes and later work
 
+- PJ-10 issues six-digit email codes, including leading zeros. Signed input tests cover protected code handling and preserve numeric support text for verified senders.
+- PJ-20 can record a newly verified WhatsApp phone in an available GLPI contact field. Adapter and signed conversation tests cover the provider write and the cases that require IT review.
 - Meta verified the replacement local pilot callback for PJ-20 and retained the pilot account subscription and `messages` field. The previous test identity expired locally. The second WhatsApp account completed corporate email onboarding, linked to the same GLPI user, and read the menu. The first account can link again through the same flow.
 - PJ-20 recognizes a signed number already listed uniquely in the active GLPI directory after the corresponding email is entered. The adapter and signed conversation tests verified the direct menu, code fallback and revocation behavior. A read-only check against the company directory matched the existing email and detected that the pilot phone is listed on two active users, so it remains on the email-code path.
 - PJ-03 was the generic first module. PJ-06 through PJ-15 replace it with independently verifiable product capabilities.
