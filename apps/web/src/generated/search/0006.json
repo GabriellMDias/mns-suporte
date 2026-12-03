@@ -4,6 +4,42 @@
     "title": "Testing Strategy",
     "group": "Architecture",
     "kind": "repository",
+    "heading": "Contracts and Failure Behavior",
+    "anchor": "contracts-and-failure-behavior",
+    "text": "Contracts and Failure Behavior\nValidate requests/responses/errors/serialization against canonical contracts rather than independently copied expectations. Exercise the actual API transport for routing, validation, identity, headers, status, and safe serialization; reserve network-level execution for behavior that needs it. Contract compatibility must reflect real independently evolving consumers.\nImportant tests include atomic rollback, concurrent writes/stale versions, repeat idempotency, duplicate/reordered delivery, transient/permanent retry classification, attempt bounds, timeout/unknown outcomes, final failure, partial effects, and failed compensation where applicable. Use controlled time to avoid waiting production timeout durations. Follow [delivery](delivery-and-side-effects.md), [error](error-handling.md), [configuration](configuration.md), and [transaction](../database/transactions-and-concurrency.md) policies for their detailed guarantees.\nGenerated artifacts need deterministic generation, freshness, and consumer compatibility checks at their source/generation boundaries. Never hand-edit outputs or blindly accept changed golden files. Small meaningful snapshots can help; large DOM/response snapshots should not replace focused assertions. Visual screenshot checks are useful only when visual stability matters and fonts/platform/animation/timing are controlled.\n"
+  },
+  {
+    "id": "repository/docs/architecture/testing-strategy",
+    "title": "Testing Strategy",
+    "group": "Architecture",
+    "kind": "repository",
+    "heading": "Security Tests",
+    "anchor": "security-tests",
+    "text": "Security Tests\nTest denied behavior, not just successful access: anonymous/invalid/expired/wrong-signature or audience credentials, insufficient capability, wrong owner/tenant, forbidden fields, revoked access, and webhook signatures where those models exist. Tests must follow the actual [authentication](../security/authentication.md) and [authorization](../security/authorization.md) contracts, without inventing unimplemented revocation or tenancy behavior.\nVerify that secrets/restricted fields do not reach responses, logs, traces, reports, or client builds. Missing credentials and insecure defaults must fail safely. Redaction tests need positive correlation assertions and negative sensitive-data assertions. Current source/generation checks and bundle markers are useful controls, not proofs of all security semantics.\n"
+  },
+  {
+    "id": "repository/docs/architecture/testing-strategy",
+    "title": "Testing Strategy",
+    "group": "Architecture",
+    "kind": "repository",
+    "heading": "Client and Observability Tests",
+    "anchor": "client-and-observability-tests",
+    "text": "Client and Observability Tests\nClient tests own presentation, interaction, navigation/state, API failures, and accessibility rather than repeating every backend invariant. Prefer real browsers when semantics matter; jsdom is not the browser-fidelity default. Use locators, readiness signals, and automatic waiting instead of arbitrary sleeps. Automated accessibility tests supplement human review.\nTest telemetry when it protects production behavior: request/trace propagation, safe unexpected-error reporting, bounded labels, release context where available, and redaction. Mobile device/offline/permission/storage tests, desktop OS/update tests, and worker delivery tests become relevant only when those capabilities exist.\n"
+  },
+  {
+    "id": "repository/docs/architecture/testing-strategy",
+    "title": "Testing Strategy",
+    "group": "Architecture",
+    "kind": "repository",
+    "heading": "Determinism, Doubles, and Data",
+    "anchor": "determinism-doubles-and-data",
+    "text": "Determinism, Doubles, and Data\nTests establish their own minimal synthetic state and must not depend on order, unrelated machine environment, locale/timezone, current wall clock, unseeded relevant randomness, uncontrolled internet, or shared mutable rows/files/caches. Control or make irrelevant time/randomness and use collision-safe identifiers. State cleanup must work under failure and parallel execution; all tests have appropriate bounded timeouts.\nFactories should expose the fields that explain the behavior, especially ownership/permissions, and must not become a hidden application layer. Large shared development seeds are not test fixtures. Never use production database dumps or credentials as ordinary fixtures. Use clearly synthetic static secrets unless testing credential detection itself; ephemeral signed test identities remain isolated. Production-derived data needs explicit classification handling and meaningful protection against re-identification; synthetic data remains preferred.\nMocks/fakes isolate external responsibilities such as clocks/providers when the integration itself is outside scope. They must respect the real capability contract and should not make impossible states appear valid except for deliberate failure injection. Mocking every internal class tests choreography. Official provider sandbox suites, when needed, must be isolated, credential-safe, clearly categorized, and separated from uncontrolled dependencies in the ordinary loop; document emulator fidelity limits.\n"
+  },
+  {
+    "id": "repository/docs/architecture/testing-strategy",
+    "title": "Testing Strategy",
+    "group": "Architecture",
+    "kind": "repository",
     "heading": "Test Maintenance and Diagnostics",
     "anchor": "test-maintenance-and-diagnostics",
     "text": "Test Maintenance and Diagnostics\nName tests for behavior, arrange clear inputs/action/outcomes, and assert the actual result/effect/error code. One coherent behavior can need several assertions. A test should fail for a meaningful defect, remain understandable, and add distinct confidence; some cross-layer overlap is justified for critical guarantees.\nFlakiness is a defect. Retries may diagnose environmental instability but must not conceal it. A temporary quarantine needs owner, reason, tracking issue, and removal condition. Skips must be explicit; core correctness cannot disappear because infrastructure is missing. Remove tests only when the protected behavior deliberately changes/disappears, stronger coverage replaces them, or they test obsolete implementation details. Never weaken valid tests to make a change pass.\nTreat a failure as evidence: investigate implementation, expectation, intentional contract change, or environment, and reproduce CI locally when possible. Diagnostics should show behavior, expected/actual result, and safe identifiers without noisy dumps. Reports, screenshots, traces, source maps, and logs follow classification/access/retention rules. Current CI does not upload diagnostic artifacts; future uploads need bounded retention.\nKeep tests near the owning feature/application; system journeys may have dedicated suites. Shared test infrastructure must have genuine reuse. Document complex suite prerequisites, commands, debugging, and limitations; avoid a speculative taxonomy or orchestrator. Measure/optimize slow suites when feedback cost becomes material, without sacrificing isolation or correctness. Any future affected-test selection must preserve complete dependency coverage rather than trading correctness for speed.\n"
@@ -808,41 +844,5 @@
     "heading": "Constraints and indexes",
     "anchor": "constraints-and-indexes",
     "text": "Constraints and indexes\nObject\nPhysical definition\nPurpose\n`whatsapp_closure_preferences_active_recipient`\n`CHECK (((glpi_user_id > 0) AND ((revoked_at IS NULL) = (recipient IS NOT NULL))))`\nRequires a verified positive GLPI ID and limits stored recipients to active grants.\n`whatsapp_closure_preferences_pkey`\n`PRIMARY KEY (scope_key)`\nKeeps a single latest grant per sender scope.\n"
-  },
-  {
-    "id": "repository/docs/generated/database/schema",
-    "title": "Database Reference",
-    "group": "Generated references",
-    "kind": "repository",
-    "heading": "whatsapp_conversations",
-    "anchor": "whatsapp_conversations",
-    "text": "whatsapp_conversations\nLatest guided intake state and a resumable or confirmed draft for an authenticated WhatsApp sender scope.\nOwner: WhatsApp guided conversations. Classification: RESTRICTED.\nLifecycle: Created on first actionable inbound message and updated as the conversation advances. An unconfirmed draft can be cancelled. Drafts are disclosed only to the currently verified GLPI owner. Retention is release-plan work.\nColumn\nPostgreSQL type\nNullable\nDefault\nClassification\nMeaning\nNull meaning\nUnit\n`scope_key`\n`text`\nno\n—\nRESTRICTED\nStable hash of the business phone ID and preferred sender identity.\n—\n—\n`state`\n`jsonb`\nno\n—\nRESTRICTED\nCurrent stage, owning GLPI user, intake fields, attachment references and confirmation state where present.\n—\n—\n`updated_at`\n`timestamp(3) with time zone`\nno\n—\nINTERNAL\nClock instant of the last applied conversation move.\n—\n—\n"
-  },
-  {
-    "id": "repository/docs/generated/database/schema",
-    "title": "Database Reference",
-    "group": "Generated references",
-    "kind": "repository",
-    "heading": "Constraints and indexes",
-    "anchor": "constraints-and-indexes-1",
-    "text": "Constraints and indexes\nObject\nPhysical definition\nPurpose\n`whatsapp_conversations_pkey`\n`PRIMARY KEY (scope_key)`\nKeeps one current conversation and draft per WhatsApp sender scope.\n"
-  },
-  {
-    "id": "repository/docs/generated/database/schema",
-    "title": "Database Reference",
-    "group": "Generated references",
-    "kind": "repository",
-    "heading": "whatsapp_identity_events",
-    "anchor": "whatsapp_identity_events",
-    "text": "whatsapp_identity_events\nDurable inbound identity receipts and short-lived challenge reservations scoped to a WhatsApp sender.\nOwner: WhatsApp employee verification. Classification: RESTRICTED.\nLifecycle: A reserved challenge stays active until it is replaced, consumed, expires or exhausts its attempts. Code digests are removed when the challenge is deactivated. Historical records support deduplication and hourly limits. Retention is release-plan work.\nColumn\nPostgreSQL type\nNullable\nDefault\nClassification\nMeaning\nNull meaning\nUnit\n`event_key`\n`text`\nno\n—\nRESTRICTED\nHash of the business-scoped sender and provider message ID, used to recognize replay.\n—\n—\n`scope_key`\n`text`\nno\n—\nRESTRICTED\nStable hash of the business phone ID and preferred sender identity.\n—\n—\n`mailbox_key`\n`text`\nyes\n—\nRESTRICTED\nKeyed digest of the normalized corporate address for cross-sender limits.\nThe receipt carries no eligible mailbox.\n—\n`created_at`\n`timestamp(3) with time zone`\nno\n—\nINTERNAL\nClock instant when the event receipt was recorded.\n—\n—\n`expires_at`\n`timestamp(3) with time zone`\nyes\n—\nINTERNAL\nDeadline for redemption of the reserved challenge.\nThe receipt did not reserve a challenge.\n—\n`active`\n`boolean`\nno\n`false`\nINTERNAL\nWhether the reservation is the most recent active challenge for this sender.\n—\n—\n`attempts_left`\n`integer`\nno\n`0`\nINTERNAL\nRemaining comparisons allowed for this challenge.\n—\n—\n`glpi_user_id`\n`bigint`\nyes\n—\nRESTRICTED\nGLPI user identified by a unique active directory match.\nThe challenge has no verified directory candidate or has been deactivated.\n—\n`code_digest`\n`text`\nyes\n—\nRESTRICTED\nKeyed digest of the short-lived verification code and sender scope.\nThe event has no prepared code or its challenge was cleared.\n—\n"
-  },
-  {
-    "id": "repository/docs/generated/database/schema",
-    "title": "Database Reference",
-    "group": "Generated references",
-    "kind": "repository",
-    "heading": "Constraints and indexes",
-    "anchor": "constraints-and-indexes-2",
-    "text": "Constraints and indexes\nObject\nPhysical definition\nPurpose\n`whatsapp_identity_events_active`\n`CHECK (((NOT active) OR ((expires_at IS NOT NULL) AND (attempts_left > 0))))`\nRequires an expiration and an available attempt for an active challenge.\n`whatsapp_identity_events_attempts`\n`CHECK (((attempts_left >= 0) AND (attempts_left <= 5)))`\nBounds challenge comparisons to the configured maximum of five.\n`whatsapp_identity_events_code`\n`CHECK (((code_digest IS NULL) OR (active AND (glpi_user_id IS NOT NULL) AND (glpi_user_id > 0) AND (code_digest ~ '^[a-f0-9]{64}$'::text))))`\nRequires a canonical digest and a valid directory candidate for a prepared active challenge.\n`whatsapp_identity_events_pkey`\n`PRIMARY KEY (event_key)`\nPrevents one signed inbound message from starting or confirming verification twice for a sender.\n`whatsapp_identity_events_mailbox_idx`\n`CREATE INDEX whatsapp_identity_events_mailbox_idx ON public.whatsapp_identity_events USING btree (mailbox_key, created_at)`\nSupports the rolling hourly quota shared by all senders targeting a mailbox.\n`whatsapp_identity_events_scope_idx`\n`CREATE INDEX whatsapp_identity_events_scope_idx ON public.whatsapp_identity_events USING btree (scope_key, created_at)`\nSupports sender-scoped quotas and challenge selection.\n"
   }
 ]

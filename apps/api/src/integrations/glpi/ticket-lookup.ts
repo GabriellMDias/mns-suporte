@@ -116,3 +116,85 @@ export function isTicketRequester(
     )
   );
 }
+
+export type ClosedTicket = { id: number; closedAt: string };
+export const glpiDateTime = Type.String({
+  pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$",
+});
+const closedRow = Type.Object({
+  "2": Type.Unknown(),
+  "12": Type.Unknown(),
+  "16": glpiDateTime,
+});
+
+function utcSearchDate(value: Date) {
+  return value.toISOString().slice(0, 19).replace("T", " ");
+}
+
+export function closedTicketSearch(
+  from: Date,
+  until: Date,
+  afterId: number,
+  size: number,
+) {
+  const params = new URLSearchParams({
+    "criteria[0][field]": "12",
+    "criteria[0][searchtype]": "equals",
+    "criteria[0][value]": "6",
+    "criteria[1][link]": "AND",
+    "criteria[1][field]": "16",
+    "criteria[1][searchtype]": "morethan",
+    "criteria[1][value]": utcSearchDate(new Date(+from - 1000)),
+    "criteria[2][link]": "AND",
+    "criteria[2][field]": "16",
+    "criteria[2][searchtype]": "lessthan",
+    "criteria[2][value]": utcSearchDate(until),
+    "forcedisplay[0]": "2",
+    "forcedisplay[1]": "12",
+    "forcedisplay[2]": "16",
+    is_deleted: "false",
+    sort: "2",
+    order: "ASC",
+    range: "0-" + (size - 1),
+  });
+  if (afterId) {
+    params.set("criteria[3][link]", "AND");
+    params.set("criteria[3][field]", "2");
+    params.set("criteria[3][searchtype]", "contains");
+    params.set("criteria[3][value]", ">" + afterId);
+  }
+  return params;
+}
+
+export function readClosedTicketPage(
+  payload: unknown,
+  from: Date,
+  until: Date,
+  afterId: number,
+  size: number,
+) {
+  const page = readSearchPage(payload, 0, size);
+  if (!page || page.rows.length !== Math.min(page.total, size))
+    return undefined;
+  const tickets: ClosedTicket[] = [];
+  let previousId = afterId;
+  for (const row of page.rows) {
+    if (!Value.Check(closedRow, row)) return undefined;
+    const id = positiveId(row["2"]);
+    const closedAt = row["16"];
+    if (
+      !id ||
+      id <= previousId ||
+      positiveId(row["12"]) !== 6 ||
+      closedAt < utcSearchDate(from) ||
+      closedAt >= utcSearchDate(until)
+    )
+      return undefined;
+    tickets.push({ id, closedAt });
+    previousId = id;
+  }
+  return {
+    tickets,
+    nextId: page.total > tickets.length ? previousId : undefined,
+  };
+}

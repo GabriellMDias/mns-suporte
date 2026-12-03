@@ -10,7 +10,7 @@ The entries below cover access held outside this workspace. Implementation, tech
 
 **Status** Pending for company cutover. **Owner** MNS Meta Business account administrator.
 
-The authorized pilot callback and account subscription passed verification, and an approved participant completed guided intake through review after a worker restart. The published corporate app has a registered number and an active `messages` subscription. Meta approved the [detailed Portuguese utility closure template](../../apps/api/README.md#whatsapp-closure-notices) for the corporate account. Server configuration and verification of live delivery are tracked under PJ-18.
+The authorized pilot callback and account subscription passed verification, and an approved participant completed guided intake through review after a worker restart. The published corporate app has a registered number and an active `messages` subscription. Meta approved the [detailed Portuguese utility closure template](../../apps/api/README.md#whatsapp-closure-notices) for the corporate account. Server configuration and verification of live delivery are tracked under PJ-18. Use an authorized requester and a pre-existing synthetic GLPI ticket to confirm delivery after closing it outside the customer service window.
 
 ## PH-08
 

@@ -7,6 +7,7 @@ export function registerWhatsAppDispatchWorker(
     | "whatsapp_dispatch_unavailable"
     | "whatsapp_conversation_unavailable"
     | "whatsapp_closure_unavailable"
+    | "whatsapp_directory_closure_unavailable"
     | "whatsapp_ticket_submission_unavailable" = "whatsapp_dispatch_unavailable",
 ): void {
   const controller = new AbortController();

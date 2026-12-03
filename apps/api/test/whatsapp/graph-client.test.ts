@@ -187,3 +187,60 @@ it("rejects malformed destinations and invalid interactive replies before they c
     }),
   ).toBe(false);
 });
+
+it.each([
+  ["Gabriel", "Gabriel!"],
+  [undefined, "tudo bem?"],
+])(
+  "renders the version 3 closure greeting with the optional first name %s",
+  async (firstName, greeting) => {
+    const fetchMessage = vi
+      .fn<typeof fetch>()
+      .mockImplementation(() =>
+        Promise.resolve(
+          Response.json({ messages: [{ id: "wamid.personalized" }] }),
+        ),
+      );
+    const send = createWhatsAppGraphSender(
+      phoneId,
+      {
+        ...outboundConfig,
+        closureTemplateName: "mns_chamado_encerrado_v3",
+      },
+      fetchMessage,
+    );
+    await send(
+      intent,
+      {
+        ...payload,
+        requiredGlpiUserId: 37,
+        closure: {
+          ticketId: 123,
+          consentId: "c740e27e-a93b-4da4-a9a3-29e267b1dc04",
+          details: {
+            firstName,
+            title: "Impressora",
+            solution: "Reconfigurada",
+          },
+        },
+      },
+      signal,
+    );
+    expect(parseRequestBody(fetchMessage.mock.calls[0][1])).toMatchObject({
+      template: {
+        name: "mns_chamado_encerrado_v3",
+        components: [
+          {
+            type: "body",
+            parameters: [
+              { type: "text", text: greeting },
+              { type: "text", text: "123" },
+              { type: "text", text: "Impressora" },
+              { type: "text", text: "Reconfigurada" },
+            ],
+          },
+        ],
+      },
+    });
+  },
+);

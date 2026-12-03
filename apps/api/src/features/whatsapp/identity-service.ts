@@ -42,7 +42,9 @@ export type IdentityRepository = {
     userId: number;
     digest: string;
   }): Promise<boolean>;
-  linkDirectoryPhone(input: LinkProof & { userId: number }): Promise<boolean>;
+  linkDirectoryPhone(
+    input: LinkProof & { userId: number; fromInbox?: true },
+  ): Promise<boolean>;
   confirm(input: LinkProof & { digest: string }): Promise<Confirmation>;
   findVerifiedUser(scopeKey: string, now: Date): Promise<number | undefined>;
 };
@@ -71,9 +73,30 @@ export function createIdentityVerification(
     phone: string,
     userId: number,
   ) => Promise<PhoneSyncResult>,
+  findDirectoryPhone?: DirectoryLookup,
 ) {
   const domains = new Set(config.allowedEmailDomains);
   return {
+    async recognizeDirectoryPhone(
+      messenger: MessengerIdentity,
+      inboundId: string,
+    ): Promise<void> {
+      const scopeKey = scopeOf(messenger);
+      if (!scopeKey || !messenger.senderPhone || !findDirectoryPhone) return;
+      const user = await findDirectoryPhone(messenger.senderPhone);
+      if (user.kind !== "found") return;
+      const now = clock();
+      await repository.linkDirectoryPhone({
+        scopeKey,
+        eventKey: identityEventKey(scopeKey, inboundId),
+        now,
+        fromInbox: true,
+        userId: user.userId,
+        linkExpiresAt: new Date(+now + linkLifetime),
+        phoneLastFour: phoneSuffix(messenger),
+      });
+    },
+
     async requestVerification(
       messenger: MessengerIdentity,
       inboundId: string,

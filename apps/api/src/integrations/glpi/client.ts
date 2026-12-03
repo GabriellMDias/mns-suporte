@@ -13,7 +13,11 @@ import {
   readPhoneDirectoryPage,
 } from "./directory.js";
 import {
+  closedTicketSearch,
+  glpiDateTime,
   isTicketRequester,
+  readClosedTicketPage,
+  type ClosedTicket,
   readTicketCandidates,
   ticketPageSize,
   ticketSearch,
@@ -42,6 +46,7 @@ type CreateTicketResult =
   | { kind: "uncertain"; reason: IoFailure };
 type MutationFailure = Exclude<CreateTicketResult, { kind: "created" }>;
 export type TicketActivity = {
+  closedAt?: string;
   followups: { id: number; text?: string }[];
   solution?: string;
 };
@@ -397,7 +402,171 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
     );
   }
 
+  async function readTicketSnapshot(ticketId: number, signal: AbortSignal) {
+    const reply = await run(
+      {
+        path: `Ticket/${ticketId}`,
+        query: new URLSearchParams({ get_hateoas: "false" }),
+      },
+      signal,
+    );
+    if (reply.kind !== "response") return undefined;
+    if (reply.status === 404) return null;
+    const ticket = Type.Object({
+      id: Type.Unknown(),
+      name: Type.Optional(Type.String({ maxLength: 4096 })),
+      status: Type.Unknown(),
+      closedate: Type.Optional(Type.Unknown()),
+      solvedate: Type.Optional(Type.Unknown()),
+    });
+    if (
+      reply.status !== 200 ||
+      !Value.Check(ticket, reply.body) ||
+      positiveId(reply.body.id) !== ticketId
+    )
+      return undefined;
+    return reply.body;
+  }
+
+  async function readRequesterIds(ticketId: number, signal: AbortSignal) {
+    const ids = new Set<number>();
+    const actorList = Type.Array(
+      Type.Object({
+        tickets_id: Type.Unknown(),
+        type: Type.Unknown(),
+        users_id: Type.Unknown(),
+      }),
+      { maxItems: pageSize },
+    );
+    for (let page = 0; page < pageLimit; page++) {
+      const offset = page * pageSize;
+      const reply = await run(
+        {
+          path: `Ticket/${ticketId}/Ticket_User`,
+          query: new URLSearchParams({
+            range: offset + "-" + (offset + pageSize - 1),
+            sort: "id",
+            order: "ASC",
+            get_hateoas: "false",
+          }),
+        },
+        signal,
+      );
+      if (
+        reply.kind !== "response" ||
+        ![200, 206].includes(reply.status) ||
+        !Value.Check(actorList, reply.body) ||
+        (reply.status === 206 && reply.body.length !== pageSize)
+      )
+        return undefined;
+      for (const actor of reply.body) {
+        if (positiveId(actor.tickets_id) !== ticketId) return undefined;
+        const userId = positiveId(actor.users_id);
+        if (userId && positiveId(actor.type) === 1) ids.add(userId);
+      }
+      if (reply.status === 200) return ids;
+    }
+    return undefined;
+  }
+
+  async function readAcceptedSolution(
+    ticketId: number,
+    solvedAt: unknown,
+    signal: AbortSignal,
+  ) {
+    const reply = await run(
+      {
+        path: `Ticket/${ticketId}/ITILSolution`,
+        query: new URLSearchParams({
+          range: "0-49",
+          sort: "id",
+          order: "DESC",
+        }),
+      },
+      signal,
+    );
+    if (reply.kind !== "response" || ![200, 206].includes(reply.status))
+      return undefined;
+    const rows = children(reply.body, ticketId);
+    if (!rows) return undefined;
+    const active = rows.find(
+      (row) =>
+        typeof solvedAt === "string" &&
+        row.date_creation === solvedAt &&
+        positiveId(row.status) === 3 &&
+        publicFlag(row.is_private, true),
+    );
+    return { solution: publicText(active?.content) };
+  }
+
+  async function readPreferredUserPhone(userId: number, signal: AbortSignal) {
+    const reply = await run(
+      {
+        path: `User/${userId}`,
+        query: new URLSearchParams({ get_hateoas: "false" }),
+      },
+      signal,
+    );
+    if (reply.kind !== "response") return undefined;
+    if (reply.status === 404) return null;
+    const contact =
+      reply.status === 200 && readPhoneContact(reply.body, userId);
+    if (!contact) return undefined;
+    if (!contact.active) return null;
+    for (const phone of contact.phones) {
+      const match = await searchDirectoryPhone(phone, false, signal);
+      if (match.kind === "unavailable" || match.kind === "not_found")
+        return undefined;
+      if (match.kind === "found" && match.userId === userId) return phone;
+    }
+    return null;
+  }
+
+  function isCurrentClosure(
+    ticket: NonNullable<Awaited<ReturnType<typeof readTicketSnapshot>>>,
+    event: ClosedTicket,
+  ) {
+    return (
+      positiveId(ticket.status) === 6 && ticket.closedate === event.closedAt
+    );
+  }
+
+  function findActiveUserByPhone(
+    this: void,
+    phone: string,
+  ): Promise<DirectoryResult> {
+    return isSupportedSenderPhone(phone)
+      ? searchDirectoryPhone(phone, true)
+      : Promise.resolve({ kind: "not_found" });
+  }
+
   return {
+    findActiveUserByPhone,
+    async readUserFirstName(this: void, userId: number, signal: AbortSignal) {
+      if (!positiveId(userId)) return undefined;
+      const reply = await run(
+        {
+          path: `User/${userId}`,
+          query: new URLSearchParams({ get_hateoas: "false" }),
+        },
+        AbortSignal.any([signal, AbortSignal.timeout(3500)]),
+      );
+      const user = Type.Object({
+        id: Type.Unknown(),
+        firstname: Type.String(),
+      });
+      if (
+        reply.kind !== "response" ||
+        reply.status !== 200 ||
+        !Value.Check(user, reply.body) ||
+        positiveId(reply.body.id) !== userId
+      )
+        return undefined;
+      return reply.body.firstname
+        .trim()
+        .split(/\s+/u)[0]
+        .match(/^[\p{L}][\p{L}\p{M}'’-]{0,59}$/u)?.[0];
+    },
     async findActiveUserByEmail(input: string) {
       const email = normalizeEmail(input);
       if (!email) return { kind: "invalid_email" } as const;
@@ -425,8 +594,7 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
       phone: string,
       expectedUserId: number,
     ) {
-      if (!isSupportedSenderPhone(phone)) return false;
-      const result = await searchDirectoryPhone(phone, true);
+      const result = await findActiveUserByPhone(phone);
       return result.kind === "found" && result.userId === expectedUserId;
     },
 
@@ -473,6 +641,99 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
       if (write.kind === "not_sent") return "unavailable";
       const updated = await readContact();
       return updated?.active && updated.present ? "updated" : "unavailable";
+    },
+
+    async readRecentClosures(
+      this: void,
+      from: Date,
+      until: Date,
+      afterId: number,
+      signal: AbortSignal,
+    ) {
+      const budget = AbortSignal.any([signal, AbortSignal.timeout(10_000)]);
+      const response = await run(
+        {
+          path: "search/Ticket",
+          query: closedTicketSearch(from, until, afterId, pageSize),
+        },
+        budget,
+      );
+      return response.kind === "response" &&
+        [200, 206].includes(response.status)
+        ? readClosedTicketPage(response.body, from, until, afterId, pageSize)
+        : undefined;
+    },
+
+    async readClosureRecipients(
+      this: void,
+      event: ClosedTicket,
+      signal: AbortSignal,
+    ) {
+      const budget = AbortSignal.any([signal, AbortSignal.timeout(15_000)]);
+      const ticket = await readTicketSnapshot(event.id, budget);
+      if (ticket === undefined) return undefined;
+      if (!ticket || !isCurrentClosure(ticket, event)) return null;
+      const requesterIds = await readRequesterIds(event.id, budget);
+      if (!requesterIds) return undefined;
+      return {
+        title: ticket.name ?? "",
+        solvedAt: ticket.solvedate,
+        requesterIds: [...requesterIds],
+      };
+    },
+
+    async readClosureSolution(
+      this: void,
+      ticketId: number,
+      solvedAt: unknown,
+      signal: AbortSignal,
+    ) {
+      return readAcceptedSolution(
+        ticketId,
+        solvedAt,
+        AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+      );
+    },
+
+    async readClosurePhone(this: void, userId: number, signal: AbortSignal) {
+      return readPreferredUserPhone(
+        userId,
+        AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+      );
+    },
+
+    async authorizeClosurePhone(
+      this: void,
+      event: ClosedTicket,
+      userId: number,
+      phone: string,
+      signal: AbortSignal,
+    ) {
+      if (
+        !Value.Check(glpiDateTime, event.closedAt) ||
+        !isSupportedSenderPhone(phone)
+      )
+        return false;
+      const budget = AbortSignal.any([signal, AbortSignal.timeout(15_000)]);
+      const [ticket, requesterIds, currentPhone] = await Promise.all([
+        readTicketSnapshot(event.id, budget),
+        readRequesterIds(event.id, budget),
+        readPreferredUserPhone(userId, budget),
+      ]);
+      if (
+        ticket === null ||
+        (ticket && !isCurrentClosure(ticket, event)) ||
+        (requesterIds && !requesterIds.has(userId)) ||
+        currentPhone === null
+      )
+        return false;
+      if (
+        ticket === undefined ||
+        requesterIds === undefined ||
+        currentPhone === undefined
+      )
+        return undefined;
+      return currentPhone === phone;
     },
 
     async readOwnedTickets(
@@ -611,49 +872,22 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
       }
       followups.sort((left, right) => left.id - right.id);
       if (status !== 6) return { followups };
-      const [ticket, solutions] = await Promise.all([
-        run(
-          { path: base, query: new URLSearchParams({ get_hateoas: "false" }) },
-          budget,
-        ),
-        run(
-          {
-            path: `${base}/ITILSolution`,
-            query: new URLSearchParams({
-              range: "0-49",
-              sort: "id",
-              order: "DESC",
-            }),
-          },
-          budget,
-        ),
-      ]);
-      const ticketSchema = Type.Object({
-        id: Type.Unknown(),
-        status: Type.Unknown(),
-        solvedate: Type.Optional(Type.Unknown()),
-      });
-      if (
-        ticket.kind !== "response" ||
-        ticket.status !== 200 ||
-        !Value.Check(ticketSchema, ticket.body) ||
-        positiveId(ticket.body.id) !== ticketId ||
-        positiveId(ticket.body.status) !== 6 ||
-        solutions.kind !== "response" ||
-        ![200, 206].includes(solutions.status)
-      )
-        return undefined;
-      const rows = children(solutions.body, ticketId);
-      if (!rows) return undefined;
-      const solvedAt = ticket.body.solvedate;
-      const active = rows.find(
-        (row) =>
-          typeof solvedAt === "string" &&
-          row.date_creation === solvedAt &&
-          positiveId(row.status) === 3 &&
-          publicFlag(row.is_private, true),
+      const ticket = await readTicketSnapshot(ticketId, budget);
+      if (!ticket || positiveId(ticket.status) !== 6) return undefined;
+      const result = await readAcceptedSolution(
+        ticketId,
+        ticket.solvedate,
+        budget,
       );
-      return { followups, solution: publicText(active?.content) };
+      return (
+        result && {
+          followups,
+          ...result,
+          closedAt: Value.Check(glpiDateTime, ticket.closedate)
+            ? ticket.closedate
+            : undefined,
+        }
+      );
     },
 
     async createTicket(

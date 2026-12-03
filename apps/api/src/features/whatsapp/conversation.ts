@@ -129,6 +129,21 @@ const menu = buttons(
   ["menu:open", "Abrir chamado"],
   ["menu:tickets", "Meus chamados"],
 );
+export function isMainMenu(move: ConversationMove): boolean {
+  return move.reply === menu;
+}
+
+export function greetMenu(
+  move: ConversationMove,
+  firstName?: string,
+): ConversationMove {
+  if (!move.reply || !firstName) return move;
+  return {
+    ...move,
+    reply: { ...move.reply, body: `Olá, ${firstName}!\n\n${move.reply.body}` },
+  };
+}
+
 function draftButtons(
   draft: Draft,
   body: string,
@@ -519,12 +534,20 @@ export function routeConversation(
         ? aliases[raw]
         : undefined;
   const { userId, supportContact, noticesEnabled = true } = context;
-  if (command === "closure:disable")
+  if (command === "closure:disable") {
+    if (userId === undefined)
+      return {
+        state: withDraft("email", state.draft),
+        reply: text(
+          "Para desativar os avisos, informe seu e-mail corporativo. Depois de confirmar o e-mail, digite *Parar avisos* novamente.",
+        ),
+      };
     return {
       state,
       closurePreference: "disable",
-      reply: text("Avisos de chamados desativados neste WhatsApp."),
+      reply: text("Avisos de chamados desativados."),
     };
+  }
 
   if (userId === undefined) {
     const draft = state.draft;
@@ -569,7 +592,7 @@ export function routeConversation(
       state: currentState,
       closurePreference: { requesterId: userId },
       reply: text(
-        "Avisos ativados para os próximos chamados que você confirmar. Para cancelar, digite *Parar avisos*.",
+        "Avisos ativados para as próximas atualizações de chamados. Para cancelar, digite *Parar avisos*.",
       ),
     };
   if (readTicketQuery(input, state.phase === "menu"))

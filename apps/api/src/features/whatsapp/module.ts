@@ -6,6 +6,7 @@ import {
 } from "../../integrations/mail/verification.js";
 import { webhookErrors, webhookOperations } from "./contracts.js";
 import { createClosureWorker } from "./closure-worker.js";
+import { createDirectoryClosureWorker } from "./directory-closure-worker.js";
 import { createConversationProcessor } from "./conversation-processor.js";
 import { registerWhatsAppDispatchWorker } from "./dispatch-worker.js";
 import { createWhatsAppGraphSender } from "./graph-client.js";
@@ -97,8 +98,9 @@ export const whatsAppModule: ApiModule = {
             );
           });
         });
-        if (whatsappConversation && config.outbound) {
-          const glpi = createGlpiClient(whatsappConversation.glpi);
+        const glpi =
+          whatsappConversation && createGlpiClient(whatsappConversation.glpi);
+        if (whatsappConversation && config.outbound && glpi) {
           const sendCode = createVerificationMailer(
             whatsappConversation.identity.smtp,
           );
@@ -131,6 +133,7 @@ export const whatsAppModule: ApiModule = {
                 return "unavailable";
               }
             },
+            glpi.findActiveUserByPhone,
           );
           const conversationOptions = {
             businessPhoneId: config.phoneNumberId,
@@ -143,6 +146,7 @@ export const whatsAppModule: ApiModule = {
               {
                 ...conversationOptions,
                 readOwnedTickets: glpi.readOwnedTickets,
+                readUserFirstName: glpi.readUserFirstName,
               },
               identity,
             ),
@@ -165,6 +169,10 @@ export const whatsAppModule: ApiModule = {
               {
                 businessPhoneId: config.phoneNumberId,
                 templateConfigured: !!config.outbound.closureTemplateName,
+                readUserFirstName: glpi.readUserFirstName,
+                readClosurePhone: config.outbound.closureTemplateName
+                  ? glpi.readClosurePhone
+                  : undefined,
               },
               glpi.readOwnedTickets,
               undefined,
@@ -172,6 +180,12 @@ export const whatsAppModule: ApiModule = {
             ),
             "whatsapp_closure_unavailable",
           );
+          if (config.outbound.closureTemplateName)
+            registerWhatsAppDispatchWorker(
+              app,
+              createDirectoryClosureWorker(store, config.phoneNumberId, glpi),
+              "whatsapp_directory_closure_unavailable",
+            );
         }
         if (config.outbound) {
           const send = createWhatsAppGraphSender(
@@ -184,6 +198,8 @@ export const whatsAppModule: ApiModule = {
               config.phoneNumberId,
               send,
               signal,
+              undefined,
+              glpi?.authorizeClosurePhone,
             ),
           );
         }

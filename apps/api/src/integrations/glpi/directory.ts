@@ -25,6 +25,7 @@ const emailRow = Type.Object({
   "5": Type.Union([Type.String(), Type.Array(Type.String())]),
 });
 const phoneOptionIds = ["6", "10", "11"] as const;
+const contactFields = ["phone", "phone2", "mobile"] as const;
 const phoneValue = Type.Union([Type.String(), Type.Null()]);
 const activeFlag = activeUser["8"];
 const phoneRow = Type.Object({
@@ -113,13 +114,13 @@ export function isSupportedSenderPhone(phone: string): boolean {
   return whatsAppBrazilianPhone.test(phone);
 }
 
-function matchesBrazilianPhone(value: string, sender: string): boolean {
+function normalizeDirectoryPhone(value: string): string | undefined {
   const candidate = value.trim();
-  if (!directoryBrazilianPhone.test(candidate)) return false;
+  if (!directoryBrazilianPhone.test(candidate)) return undefined;
   const digits = candidate.replace(/\D/g, "");
   const canonical =
     digits.length <= 11 ? "55" + digits : digits.replace(/^00/, "");
-  return canonical === sender;
+  return canonical;
 }
 
 function affirmative(value: unknown): boolean {
@@ -129,21 +130,28 @@ function affirmative(value: unknown): boolean {
 export function readPhoneContact(
   payload: unknown,
   userId: number,
-  phone: string,
+  phone?: string,
 ) {
   if (!Value.Check(phoneContact, payload) || positiveId(payload.id) !== userId)
     return undefined;
   const active =
     affirmative(payload.is_active) && !affirmative(payload.is_deleted);
-  const present = [payload.phone, payload.mobile, payload.phone2].some(
-    (value) => value !== null && matchesBrazilianPhone(value, phone),
-  );
-  const freeField = !payload.mobile?.trim()
-    ? "mobile"
-    : !payload.phone2?.trim()
-      ? "phone2"
-      : undefined;
-  return { active, present, freeField };
+  const phones = [
+    ...new Set(
+      contactFields.flatMap((field) => {
+        const normalized = normalizeDirectoryPhone(payload[field] ?? "");
+        return normalized ? [normalized] : [];
+      }),
+    ),
+  ];
+  const writeFields = ["mobile", "phone2", "phone"] as const;
+  const freeField = writeFields.find((field) => !payload[field]?.trim());
+  return {
+    active,
+    phones,
+    present: phone !== undefined && phones.includes(phone),
+    freeField,
+  };
 }
 
 function pageRows(data: unknown): unknown[] | undefined {
@@ -195,7 +203,7 @@ export function readPhoneDirectoryPage(
       (!activeOnly || affirmative(row["8"])) &&
       phoneOptionIds.some((field) => {
         const value = row[field];
-        return value !== null && matchesBrazilianPhone(value, sender);
+        return value !== null && normalizeDirectoryPhone(value) === sender;
       });
     candidates.push({ id, matches });
   }

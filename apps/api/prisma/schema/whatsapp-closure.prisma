@@ -8,3 +8,18 @@ model WhatsAppClosurePreference {
 
   @@map("whatsapp_closure_preferences")
 }
+
+model WhatsAppDirectoryClosureCursor {
+  businessPhoneId String   @id(map: "whatsapp_directory_closure_cursors_pkey") @map("business_phone_id")
+  activatedAt     DateTime @map("activated_at") @db.Timestamptz(3)
+  scannedUntil    DateTime @map("scanned_until") @db.Timestamptz(3)
+
+  @@map("whatsapp_directory_closure_cursors")
+}
+
+model WhatsAppDirectoryNoticePreference {
+  glpiUserId BigInt  @id(map: "whatsapp_directory_notice_preferences_pkey") @map("glpi_user_id")
+  optedOut   Boolean @map("opted_out")
+
+  @@map("whatsapp_directory_notice_preferences")
+}

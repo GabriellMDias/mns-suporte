@@ -92,6 +92,12 @@ it("requires a unique exact match across the three GLPI phone fields", async () 
 
 it.each([
   { mobile: null, phone2: null, field: "mobile", result: "updated" },
+  {
+    mobile: "5521980000000",
+    phone2: "5521980000001",
+    field: "phone",
+    result: "updated",
+  },
   { mobile: "5521980000000", phone2: null, field: "phone2", result: "updated" },
   {
     mobile: "5521980000000",
@@ -110,7 +116,7 @@ it.each([
   async ({ mobile, phone2, field, result }) => {
     const contact = {
       id: 37,
-      phone: null,
+      phone: result === "needs_review" ? "5521980000002" : null,
       mobile,
       phone2,
       is_active: 1,
@@ -706,4 +712,43 @@ it("reads only eligible public ticket replies and the current accepted solution"
     ],
     solution: "Relatório atualizado",
   });
+});
+
+it("chooses Phone, then Phone 2, then Mobile for closure and rejects a shared contact", async () => {
+  const contact = {
+    id: 37,
+    is_active: 1,
+    is_deleted: 0,
+    phone: "+55 15 99843-0100",
+    phone2: "(15) 99843-0200",
+    mobile: "5515998430300",
+  };
+  const candidate = {
+    "2": 37,
+    "8": 1,
+    "6": contact.phone,
+    "10": contact.phone2,
+    "11": contact.mobile,
+  };
+  const fetchGlpi = vi.fn<typeof fetch>();
+  const client = createGlpiClient(config, fetchGlpi);
+  fetchGlpi
+    .mockResolvedValueOnce(Response.json({ session_token: "test-session" }))
+    .mockResolvedValueOnce(Response.json(contact))
+    .mockResolvedValueOnce(page(1, [candidate]))
+    .mockResolvedValueOnce(Response.json(contact))
+    .mockResolvedValueOnce(
+      page(2, [
+        candidate,
+        { ...candidate, "2": 48, "6": null, "10": null, "11": contact.phone },
+      ]),
+    )
+    .mockResolvedValueOnce(page(1, [candidate]))
+    .mockResolvedValueOnce(
+      Response.json({ ...contact, phone: "", phone2: null }),
+    )
+    .mockResolvedValueOnce(page(1, [candidate]));
+  expect(await client.readClosurePhone(37, ticketSignal)).toBe("5515998430100");
+  expect(await client.readClosurePhone(37, ticketSignal)).toBe("5515998430200");
+  expect(await client.readClosurePhone(37, ticketSignal)).toBe("5515998430300");
 });

@@ -3,6 +3,7 @@ import { Value } from "typebox/value";
 
 const replyText = Type.String({ minLength: 1, maxLength: 4096 });
 export const detailedClosureTemplateName = "mns_chamado_encerrado_v2";
+export const personalizedClosureTemplateName = "mns_chamado_encerrado_v3";
 const replyButton = Type.Object(
   {
     id: Type.String({ pattern: "^[A-Za-z0-9_.:-]{1,256}$" }),
@@ -57,11 +58,20 @@ const payloadSchema = Type.Object(
     closure: Type.Optional(
       Type.Object(
         {
-          consentId: deliveryIdSchema,
+          consentId: Type.Optional(deliveryIdSchema),
+          directoryClosedAt: Type.Optional(
+            Type.String({
+              pattern:
+                "^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$",
+            }),
+          ),
           ticketId: glpiIdentifier,
           details: Type.Optional(
             Type.Object(
               {
+                firstName: Type.Optional(
+                  Type.String({ minLength: 1, maxLength: 60 }),
+                ),
                 title: Type.String({ minLength: 1, maxLength: 200 }),
                 solution: Type.String({ minLength: 1, maxLength: 3000 }),
               },
@@ -107,6 +117,13 @@ export function isOutboundPayload(
     (!payload.requiredGlpiUserId || payload.content.type !== "text")
   )
     return false;
+  if (payload.closure) {
+    const { consentId, directoryClosedAt, details, event } = payload.closure;
+    if (directoryClosedAt !== undefined) {
+      if (consentId || event || !details || payload.recipient.kind !== "phone")
+        return false;
+    } else if (!consentId) return false;
+  }
   const validText = (text: string) =>
     Boolean(text.trim()) && text.isWellFormed() && !text.includes("\u0000");
   if (!validText(payload.content.body)) return false;
