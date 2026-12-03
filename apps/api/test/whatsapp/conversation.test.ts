@@ -104,6 +104,25 @@ it("enables guided processing only with its real integration settings and direct
   ).toThrow("incomplete WhatsApp conversation");
 });
 
+it("requests identity verification before confirming an opt-out", () => {
+  const context = {
+    userId: undefined,
+    supportContact,
+    draftId: "synthetic",
+    now: new Date(),
+  };
+  const state: Conversation = { phase: "menu" };
+  const optOut = chatText("Parar avisos");
+  const unresolved = routeConversation(state, optOut, context);
+  expect(unresolved.state.phase).toBe("email");
+  expect(unresolved.closurePreference).toBeUndefined();
+  expect(unresolved.reply?.body).toContain("Depois de confirmar o e-mail");
+
+  const verified = routeConversation(state, optOut, { ...context, userId: 37 });
+  expect(verified.closurePreference).toBe("disable");
+  expect(verified.reply?.body).toBe("Avisos de chamados desativados.");
+});
+
 it("reviews long descriptions, clears attachments, and keeps another GLPI user's draft private", () => {
   const context = {
     userId: 37,

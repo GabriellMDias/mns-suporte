@@ -534,12 +534,20 @@ export function routeConversation(
         ? aliases[raw]
         : undefined;
   const { userId, supportContact, noticesEnabled = true } = context;
-  if (command === "closure:disable")
+  if (command === "closure:disable") {
+    if (userId === undefined)
+      return {
+        state: withDraft("email", state.draft),
+        reply: text(
+          "Para desativar os avisos, informe seu e-mail corporativo. Depois de confirmar o e-mail, digite *Parar avisos* novamente.",
+        ),
+      };
     return {
       state,
       closurePreference: "disable",
       reply: text("Avisos de chamados desativados."),
     };
+  }
 
   if (userId === undefined) {
     const draft = state.draft;
