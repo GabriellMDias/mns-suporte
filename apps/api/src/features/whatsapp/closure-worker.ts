@@ -250,6 +250,8 @@ export function createClosureWorker(
         ticketStatuses[ticket.status] +
         "\nTítulo: " +
         (title || "Sem título");
+      const solution =
+        activity?.solution ?? "Nenhuma solução foi registrada no GLPI.";
       const enqueue = async (body: string, event?: "status" | "followup") => {
         const id =
           event ||
@@ -270,7 +272,13 @@ export function createClosureWorker(
             recipient: current.recipient,
             content: { type: "text", body },
             requiredGlpiUserId: requesterId,
-            closure: { consentId, ticketId, ...(event ? { event } : {}) },
+            closure: {
+              consentId,
+              ticketId,
+              ...(event
+                ? { event }
+                : { details: { title: title || "Sem título", solution } }),
+            },
           },
         });
       };
@@ -288,8 +296,7 @@ export function createClosureWorker(
           await enqueue(
             heading +
               "\n\nSolução:\n" +
-              (activity?.solution ??
-                "Nenhuma solução foi registrada no GLPI.") +
+              solution +
               "\n\nSeu chamado foi finalizado pela equipe de TI.",
           );
         } else {

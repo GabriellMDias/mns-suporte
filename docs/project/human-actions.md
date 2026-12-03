@@ -10,7 +10,7 @@ The entries below cover access held outside this workspace. Implementation, tech
 
 **Status** Pending for company cutover. **Owner** MNS Meta Business account administrator.
 
-The authorized temporary callback passed Meta verification. The MCP reported `messages` and the pilot account subscription to the intended app. A single approved recipient received a test message, and its delivery callback and reply reached the local receiver. The authorized participant completed guided intake through review after a worker restart. If the cutover sender belongs to a separate portfolio, grant equivalent access there. On 2026-11-25, the MCP confirmed the [Portuguese utility closure template](../../apps/api/README.md#whatsapp-closure-notices) was still pending Meta review. Affects PJ-18.
+The authorized pilot callback and account subscription passed verification, and an approved participant completed guided intake through review after a worker restart. The published corporate app has a registered number and an active `messages` subscription. Meta approved the [detailed Portuguese utility closure template](../../apps/api/README.md#whatsapp-closure-notices) for the corporate account. Server configuration and verification of live delivery are tracked under PJ-18.
 
 ## PH-08
 

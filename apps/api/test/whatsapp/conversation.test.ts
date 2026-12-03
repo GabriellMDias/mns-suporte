@@ -625,7 +625,7 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
       const account = "piloto@company.example";
       const signedPhone = "5511990000100";
       let storedMobile: string | null = null;
-      const templateName = "mns_chamado_encerrado_v1";
+      const templateName = "mns_chamado_encerrado_v2";
       const notificationId = "wamid.synthetic-closure";
       let wiredDraftId: string;
       let closed = false;
@@ -1059,7 +1059,14 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
             name: templateName,
             language: { code: "pt_BR" },
             components: [
-              { type: "body", parameters: [{ type: "text", text: "112" }] },
+              {
+                type: "body",
+                parameters: [
+                  { type: "text", text: "112" },
+                  { type: "text", text: "Suporte via WhatsApp" },
+                  { type: "text", text: "Equipamento normalizado." },
+                ],
+              },
             ],
           },
         });

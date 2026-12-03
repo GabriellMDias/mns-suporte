@@ -2,9 +2,21 @@ import { Type } from "typebox";
 import { Value } from "typebox/value";
 import type { WhatsAppOutboundConfig } from "../../config.js";
 import {
+  detailedClosureTemplateName,
   providerIdentifier,
   type OutboundPayload,
 } from "./outbound-contract.js";
+
+function templateText(value: string, limit: number, fallback: string): string {
+  const compact = value.replace(/[\s\p{Cc}\p{Cf}]+/gu, " ").trim();
+  if (!compact) return fallback;
+  return compact.length > limit
+    ? compact
+        .slice(0, limit - 1)
+        .toWellFormed()
+        .trimEnd() + "…"
+    : compact.toWellFormed();
+}
 
 export type SendOutcome =
   | { kind: "accepted"; messageId: string }
@@ -68,6 +80,26 @@ function messageRequest(
                 type: "body",
                 parameters: [
                   { type: "text", text: String(payload.closure.ticketId) },
+                  ...(templateName === detailedClosureTemplateName
+                    ? [
+                        {
+                          type: "text",
+                          text: templateText(
+                            payload.closure.details?.title ?? "",
+                            160,
+                            "Título indisponível",
+                          ),
+                        },
+                        {
+                          type: "text",
+                          text: templateText(
+                            payload.closure.details?.solution ?? "",
+                            650,
+                            "Solução indisponível neste aviso.",
+                          ),
+                        },
+                      ]
+                    : []),
                 ],
               },
             ],

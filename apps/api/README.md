@@ -130,12 +130,20 @@ The review explains that confirming a ticket includes opt-in to MNS Suporte What
 
 Every five minutes the worker checks ticket ownership, the current status and new public support follow-ups. A public support reply and a newly observed status each produce a distinct notice. A closed ticket includes the title and the accepted GLPI solution for the current resolution when available. Private follow-ups and older solutions are excluded. The activity cursor and the outbox writes commit together to prevent duplicates across polling and restarts. Legacy watches continue to send only closure notices, without replaying old follow-ups. Closed tickets remain under observation for seven days to detect reopening. Intermediate statuses that occur between polls may be coalesced.
 
-Rich replies, status notices and full solutions use text inside the signed 24-hour customer service window. For closure outside that window, the approved closure template can send the existing generic notice. Other updates wait for a new customer message. The worker rechecks deferred activity after fifteen minutes. Set `WHATSAPP_CLOSURE_TEMPLATE_NAME` after Meta approves the matching utility template.
+Rich replies, status notices and full solutions use text inside the signed 24-hour customer service window. For closure outside that window, the approved utility template sends the closure notice. Other updates wait for a new customer message. The worker rechecks deferred activity after fifteen minutes. Set `WHATSAPP_CLOSURE_TEMPLATE_NAME` after Meta approves the matching utility template.
 
-Use the utility template `mns_chamado_encerrado_v1`, language `pt_BR`, a single positional body parameter with example `123`, and the following body.
+Use the utility template `mns_chamado_encerrado_v2`, language `pt_BR`, with three positional body parameters for ticket number, title, and solution. Example values are `123`, `Impressora indisponível`, and `Impressora reconfigurada.`. The adapter flattens whitespace and shortens the title and solution for the template. Existing one-parameter templates continue to receive only the ticket number.
 
 ```text
-O chamado nº {{1}} foi encerrado pela equipe de TI. Digite Chamado seguido do número para consultar ou Parar avisos para cancelar os avisos.
+Atualização do seu chamado #{{1}}
+
+Status: Fechado
+Título: {{2}}
+
+Solução:
+{{3}}
+
+Seu chamado foi finalizado pela equipe de TI.
 ```
 
 [Worker lifecycle test](test/whatsapp/closure.test.ts) · [Meta template payload](https://www.postman.com/meta/whatsapp-business-platform/request/o65u5m5/send-message-template-text) · [Meta customer service window](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages#customer-service-windows)

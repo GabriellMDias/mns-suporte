@@ -2,6 +2,7 @@ import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
 
 const replyText = Type.String({ minLength: 1, maxLength: 4096 });
+export const detailedClosureTemplateName = "mns_chamado_encerrado_v2";
 const replyButton = Type.Object(
   {
     id: Type.String({ pattern: "^[A-Za-z0-9_.:-]{1,256}$" }),
@@ -58,6 +59,15 @@ const payloadSchema = Type.Object(
         {
           consentId: deliveryIdSchema,
           ticketId: glpiIdentifier,
+          details: Type.Optional(
+            Type.Object(
+              {
+                title: Type.String({ minLength: 1, maxLength: 200 }),
+                solution: Type.String({ minLength: 1, maxLength: 3000 }),
+              },
+              { additionalProperties: false },
+            ),
+          ),
           event: Type.Optional(
             Type.Union([Type.Literal("status"), Type.Literal("followup")]),
           ),
