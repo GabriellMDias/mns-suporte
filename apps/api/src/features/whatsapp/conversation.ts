@@ -129,6 +129,21 @@ const menu = buttons(
   ["menu:open", "Abrir chamado"],
   ["menu:tickets", "Meus chamados"],
 );
+export function isMainMenu(move: ConversationMove): boolean {
+  return move.reply === menu;
+}
+
+export function greetMenu(
+  move: ConversationMove,
+  firstName?: string,
+): ConversationMove {
+  if (!move.reply || !firstName) return move;
+  return {
+    ...move,
+    reply: { ...move.reply, body: `Olá, ${firstName}!\n\n${move.reply.body}` },
+  };
+}
+
 function draftButtons(
   draft: Draft,
   body: string,
@@ -523,7 +538,7 @@ export function routeConversation(
     return {
       state,
       closurePreference: "disable",
-      reply: text("Avisos de chamados desativados neste WhatsApp."),
+      reply: text("Avisos de chamados desativados."),
     };
 
   if (userId === undefined) {
@@ -569,7 +584,7 @@ export function routeConversation(
       state: currentState,
       closurePreference: { requesterId: userId },
       reply: text(
-        "Avisos ativados para os próximos chamados que você confirmar. Para cancelar, digite *Parar avisos*.",
+        "Avisos ativados para as próximas atualizações de chamados. Para cancelar, digite *Parar avisos*.",
       ),
     };
   if (readTicketQuery(input, state.phase === "menu"))

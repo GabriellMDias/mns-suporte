@@ -16,6 +16,8 @@ import {
   type ConversationInput,
 } from "../../src/features/whatsapp/conversation.js";
 import { createConversationProcessor } from "../../src/features/whatsapp/conversation-processor.js";
+import { closurePollIntervalMs } from "../../src/features/whatsapp/closure-preferences.js";
+import * as directoryClosures from "../../src/features/whatsapp/directory-closure-worker.js";
 import { scopeOf } from "../../src/features/whatsapp/identity-code.js";
 import { createPostgresIdentityRepository } from "../../src/features/whatsapp/identity-repository.js";
 import { createIdentityVerification } from "../../src/features/whatsapp/identity-service.js";
@@ -279,6 +281,13 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
     const matchPhone = vi.fn((phone: string, userId: number) =>
       Promise.resolve(phone === directoryPhone && userId === 37),
     );
+    const findPhone = vi.fn((phone: string) =>
+      Promise.resolve(
+        phone === directoryPhone
+          ? { kind: "found" as const, userId: 37 }
+          : { kind: "not_found" as const },
+      ),
+    );
     const identity = () =>
       createIdentityVerification(
         createPostgresIdentityRepository(database),
@@ -287,6 +296,8 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
         sendCode,
         clock,
         matchPhone,
+        undefined,
+        findPhone,
       );
     const appFor = () =>
       createApp(logger, undefined, {
@@ -589,13 +600,12 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
         from_user_id: knownSender.senderBusinessId,
         from: knownSender.senderPhone,
       });
-      expect((await send(fromKnownSender("Oi"))).reply.body).toContain(
-        "e-mail corporativo",
-      );
-      expect(
-        (await send(fromKnownSender("funcionario@company.example"))).reply.body,
-      ).toContain("Número reconhecido no GLPI");
-      expect(matchPhone).toHaveBeenCalledWith(directoryPhone, 37);
+      const emailLookups = lookup.mock.calls.length;
+      const recognized = (await send(fromKnownSender("Oi"))).reply;
+      expect(recognized.body).not.toContain("e-mail corporativo");
+      expect(recognized.type).toBe("buttons");
+      expect(findPhone).toHaveBeenCalledWith(directoryPhone);
+      expect(lookup).toHaveBeenCalledTimes(emailLookups);
       expect(sendCode).toHaveBeenCalledTimes(1);
       const knownScope = scopeOf(knownSender)!;
       expect(
@@ -628,7 +638,20 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
       const templateName = "mns_chamado_encerrado_v2";
       const notificationId = "wamid.synthetic-closure";
       let wiredDraftId: string;
-      let closed = false;
+      let closedAt: string | undefined;
+      let directoryTime = Date.now();
+      const createDirectoryWorker =
+        directoryClosures.createDirectoryClosureWorker;
+      const directoryClock = vi
+        .spyOn(directoryClosures, "createDirectoryClosureWorker")
+        .mockImplementation((db, number, directory) =>
+          createDirectoryWorker(
+            db,
+            number,
+            directory,
+            () => new Date(directoryTime),
+          ),
+        );
       let createCalls = 0;
       const noticeAttempts: unknown[] = [];
       const replies: string[] = [];
@@ -668,8 +691,16 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
         if (url.pathname.endsWith("/initSession"))
           return Response.json({ session_token: "synthetic-session" });
         if (url.pathname.endsWith("/search/User")) {
-          if (url.searchParams.has("criteria[0][criteria][0][field]"))
-            return Response.json({ totalcount: 0, count: 0, data: [] });
+          if (url.searchParams.has("criteria[0][criteria][0][field]")) {
+            const data = storedMobile
+              ? [{ "2": 37, "8": 1, "6": null, "10": null, "11": storedMobile }]
+              : [];
+            return Response.json({
+              totalcount: data.length,
+              count: data.length,
+              data,
+            });
+          }
           expect(url.searchParams.get("criteria[0][value]")).toBe(account);
           return Response.json({
             totalcount: 2,
@@ -694,6 +725,7 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
             id: 37,
             is_active: 1,
             is_deleted: 0,
+            firstname: "Gabriel Augusto",
             phone: null,
             phone2: null,
             mobile: storedMobile,
@@ -701,6 +733,20 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
         }
         if (url.pathname.endsWith("/search/Ticket")) {
           const filter = url.searchParams.get("criteria[1][value]");
+          if (url.searchParams.get("criteria[0][field]") === "12") {
+            const data =
+              closedAt &&
+              filter &&
+              closedAt > filter &&
+              closedAt < url.searchParams.get("criteria[2][value]")!
+                ? [{ "2": "80", "12": "6", "16": closedAt }]
+                : [];
+            return Response.json({
+              totalcount: data.length,
+              count: data.length,
+              data,
+            });
+          }
           const candidates =
             filter === "notold"
               ? [{ "1": "Chamado antigo em atendimento", "2": "76", "12": "2" }]
@@ -718,7 +764,7 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
                       {
                         "1": "Suporte via WhatsApp",
                         "2": "112",
-                        "12": closed ? "6" : "2",
+                        "12": "2",
                       },
                     ]
                   : [];
@@ -782,17 +828,26 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
             {
               id: 22,
               itemtype: "Ticket",
-              items_id: 112,
+              items_id: 80,
               status: 3,
               date_creation: "2026-11-26 11:00:00",
               content: "<p>Equipamento normalizado.</p>",
             },
           ]);
+        if (url.pathname.endsWith("/Ticket/80"))
+          return Response.json({
+            id: 80,
+            name: "Chamado antigo fechado",
+            date: "2025-08-20 13:14:15",
+            status: 6,
+            closedate: closedAt,
+            solvedate: "2026-11-26 11:00:00",
+          });
         if (url.pathname.endsWith("/Ticket/112")) {
           if (url.searchParams.get("with_documents") !== "true")
             return Response.json({
               id: 112,
-              status: closed ? 6 : 2,
+              status: 2,
               solvedate: "2026-11-26 11:00:00",
             });
           return Response.json({ id: 112, _documents: [{ id: 19 }] });
@@ -891,6 +946,8 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
           ...metaText(receivedCode),
           from: signedPhone,
         });
+        expect(verification.body).toContain("Olá, Gabriel!");
+        expect(await step("named-menu", "Menu")).toContain("Olá, Gabriel!");
         expect(verification.body).toContain(
           "Seu número também foi adicionado ao GLPI",
         );
@@ -1020,8 +1077,12 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
           ),
         ).toHaveLength(searchCallsBefore);
 
-        // Advance only this synthetic conversation beyond the service window and
-        // make its scheduled watch due without changing the runtime clock.
+        expect(await step("activate-notices", "Ativar avisos")).toContain(
+          "Avisos ativados",
+        );
+
+        // Close an existing GLPI ticket with no local submission after the first
+        // directory scan. Its recipient is outside the customer service window.
         const pastWindow = new Date(Date.now() - 25 * 60 * 60_000);
         await inspector.whatsAppInboundMessage.updateMany({
           where: {
@@ -1030,14 +1091,26 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
           },
           data: { occurredAt: pastWindow, receivedAt: pastWindow },
         });
-        closed = true;
-        await inspector.whatsAppTicketSubmission.update({
-          where: { draftId: wiredDraftId },
-          data: { closureCheckAt: new Date() },
+        await vi.waitFor(async () => {
+          expect(
+            await database.whatsAppDirectoryClosureCursor.findUnique({
+              where: { businessPhoneId: wiredPhone },
+            }),
+          ).not.toBeNull();
         });
+        expect(
+          await database.whatsAppTicketSubmission.count({
+            where: { ticketId: 80 },
+          }),
+        ).toBe(0);
+        closedAt = new Date().toISOString().slice(0, 19).replace("T", " ");
+        directoryTime += closurePollIntervalMs + 2000;
         const notice = () =>
-          database.whatsAppOutboundMessage.findUnique({
-            where: { id: wiredDraftId },
+          database.whatsAppOutboundMessage.findFirst({
+            where: {
+              businessPhoneId: wiredPhone,
+              payload: { path: ["closure", "ticketId"], equals: 80 },
+            },
           });
         await vi.waitFor(
           async () => {
@@ -1051,9 +1124,14 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
         );
         expect(noticeAttempts).toHaveLength(2);
         expect(noticeAttempts[1]).toEqual(noticeAttempts[0]);
+        const closedNotice = (await notice())!;
+        if (!isOutboundPayload(closedNotice.payload))
+          throw new Error("Expected closure payload");
+        expect(closedNotice.payload.content.body).toContain("Olá, Gabriel!");
+        const closureId = closedNotice.id;
         expect(noticeAttempts[1]).toMatchObject({
-          recipient: sender.senderBusinessId,
-          biz_opaque_callback_data: wiredDraftId,
+          to: signedPhone,
+          biz_opaque_callback_data: closureId,
           type: "template",
           template: {
             name: templateName,
@@ -1062,8 +1140,8 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
               {
                 type: "body",
                 parameters: [
-                  { type: "text", text: "112" },
-                  { type: "text", text: "Suporte via WhatsApp" },
+                  { type: "text", text: "80" },
+                  { type: "text", text: "Chamado antigo fechado" },
                   { type: "text", text: "Equipamento normalizado." },
                 ],
               },
@@ -1076,7 +1154,7 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
               id: notificationId,
               status: "delivered",
               timestamp: String(Math.floor(Date.now() / 1000)),
-              biz_opaque_callback_data: wiredDraftId,
+              biz_opaque_callback_data: closureId,
             },
           ],
         });
@@ -1092,12 +1170,18 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
             where: { scopeKey: wiredScope },
           });
         expect(preference.revokedAt).toBeInstanceOf(Date);
+        expect(
+          await database.whatsAppDirectoryNoticePreference.findUnique({
+            where: { glpiUserId: 37 },
+          }),
+        ).toMatchObject({ optedOut: true });
         expect(createCalls).toBe(1);
         expect(noticeAttempts).toHaveLength(2);
       } finally {
         await wiredApp.close();
         vi.unstubAllGlobals();
         mailer.mockRestore();
+        directoryClock.mockRestore();
       }
     } finally {
       await app.close();

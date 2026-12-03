@@ -28,6 +28,47 @@ Lifecycle: An employee opts in on ticket confirmation or through the notificatio
 | `whatsapp_closure_preferences_active_recipient` | `CHECK (((glpi_user_id > 0) AND ((revoked_at IS NULL) = (recipient IS NOT NULL))))` | Requires a verified positive GLPI ID and limits stored recipients to active grants. |
 | `whatsapp_closure_preferences_pkey` | `PRIMARY KEY (scope_key)` | Keeps a single latest grant per sender scope. |
 
+## whatsapp_directory_closure_cursors
+
+Polling checkpoint for discovering GLPI closures independently of where the ticket was opened.
+
+Owner: WhatsApp ticket activity notifications. Classification: INTERNAL.
+
+Lifecycle: Initialized per configured Meta business number on first use. Advanced after a complete scan. Retaining the activation time prevents historical replay.
+
+| Column | PostgreSQL type | Nullable | Default | Classification | Meaning | Null meaning | Unit |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `business_phone_id` | `text` | no | — | INTERNAL | Meta business number ID whose outbound queue receives the notices. | — | — |
+| `activated_at` | `timestamp(3) with time zone` | no | — | INTERNAL | Earliest GLPI closure eligible for this worker. | — | UTC instant |
+| `scanned_until` | `timestamp(3) with time zone` | no | — | INTERNAL | Exclusive upper bound of the last complete scan. Later scans overlap to catch delayed visibility. | — | UTC instant |
+
+### Constraints and indexes
+
+| Object | Physical definition | Purpose |
+| --- | --- | --- |
+| `whatsapp_directory_closure_cursors_order` | `CHECK ((scanned_until >= activated_at))` | Keeps successful scan progress at or after activation. |
+| `whatsapp_directory_closure_cursors_pkey` | `PRIMARY KEY (business_phone_id)` | Keeps one activation boundary and checkpoint per business number. |
+
+## whatsapp_directory_notice_preferences
+
+Most recent explicit WhatsApp preference for directory-based closures per GLPI requester.
+
+Owner: WhatsApp ticket activity notifications. Classification: RESTRICTED.
+
+Lifecycle: Retained independently of expiring sender links so withdrawing notices continues to apply until explicit reactivation.
+
+| Column | PostgreSQL type | Nullable | Default | Classification | Meaning | Null meaning | Unit |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `glpi_user_id` | `bigint` | no | — | RESTRICTED | GLPI requester whose directory-based closures use this preference. | — | — |
+| `opted_out` | `boolean` | no | — | RESTRICTED | Whether the requester withdrew directory-based closure notices. | — | — |
+
+### Constraints and indexes
+
+| Object | Physical definition | Purpose |
+| --- | --- | --- |
+| `whatsapp_directory_notice_preferences_pkey` | `PRIMARY KEY (glpi_user_id)` | Keeps one directory closure choice per GLPI requester. |
+| `whatsapp_directory_notice_preferences_user` | `CHECK ((glpi_user_id > 0))` | Requires a positive GLPI user ID. |
+
 ## whatsapp_conversations
 
 Latest guided intake state and a resumable or confirmed draft for an authenticated WhatsApp sender scope.

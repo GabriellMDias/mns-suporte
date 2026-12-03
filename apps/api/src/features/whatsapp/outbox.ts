@@ -1,7 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
 import { Value } from "typebox/value";
 import type { Database } from "../../database.js";
-import { readCustomerWindow } from "./closure-preferences.js";
+import {
+  directoryClosureOptedOut,
+  readCustomerWindow,
+} from "./closure-preferences.js";
 import type { WhatsAppOutboundState } from "../../generated/prisma/client.js";
 import type { SendReply } from "./graph-client.js";
 import { scopeOf } from "./identity-code.js";
@@ -25,6 +28,7 @@ export async function enqueueWhatsAppReply(
     expiresAt: Date;
     payload: OutboundPayload;
   },
+  onDuplicate: "validate" | "retain_first" = "validate",
 ): Promise<void> {
   if (
     !Value.Check(deliveryIdSchema, input.id) ||
@@ -38,7 +42,7 @@ export async function enqueueWhatsAppReply(
     data: input,
     skipDuplicates: true,
   });
-  if (result.count === 1) return;
+  if (result.count === 1 || onDuplicate === "retain_first") return;
   const existing = await store.whatsAppOutboundMessage.findUniqueOrThrow({
     where: { id: input.id },
   });
@@ -56,12 +60,19 @@ export async function dispatchNextWhatsAppReply(
       Database,
       | "whatsAppVerifiedIdentity"
       | "whatsAppClosurePreference"
+      | "whatsAppDirectoryNoticePreference"
       | "whatsAppInboundMessage"
     >,
   businessPhoneId: string,
   send: SendReply,
   signal: AbortSignal,
   clock = () => new Date(),
+  authorizeDirectoryClosure?: (
+    event: { id: number; closedAt: string },
+    userId: number,
+    phone: string,
+    signal: AbortSignal,
+  ) => Promise<boolean | undefined>,
 ): Promise<boolean> {
   const queue = store.whatsAppOutboundMessage;
   const now = clock();
@@ -117,7 +128,58 @@ export async function dispatchNextWhatsAppReply(
     return true;
   }
   let customerWindowEndsAt: Date | undefined;
-  if (payload.requiredGlpiUserId !== undefined) {
+  const directoryClosedAt = payload.closure?.directoryClosedAt;
+  if (
+    directoryClosedAt &&
+    payload.closure &&
+    payload.requiredGlpiUserId !== undefined
+  ) {
+    const { closure, recipient, requiredGlpiUserId: userId } = payload;
+    const optedOut = await directoryClosureOptedOut(store, userId);
+    const allowed =
+      !optedOut && !!authorizeDirectoryClosure
+        ? await authorizeDirectoryClosure(
+            { id: closure.ticketId, closedAt: directoryClosedAt },
+            userId,
+            recipient.value,
+            signal,
+          )
+        : false;
+    if (allowed === undefined) {
+      // GLPI authorization is read-only and no message has been sent.
+      const availableAt = new Date(+clock() + 60_000);
+      await queue.updateMany({
+        where: finalizable,
+        data:
+          availableAt < expiresAt
+            ? {
+                state: "PENDING",
+                availableAt,
+                attempts: candidate.attempts,
+                attemptStartedAt: null,
+              }
+            : { state: "EXPIRED" },
+      });
+      return true;
+    }
+    if (
+      !allowed ||
+      expiresAt <= clock() ||
+      (await directoryClosureOptedOut(store, userId))
+    ) {
+      await queue.updateMany({
+        where: finalizable,
+        data: { state: "EXPIRED" },
+      });
+      return true;
+    }
+    customerWindowEndsAt = await readCustomerWindow(
+      store,
+      businessPhoneId,
+      recipient,
+      clock(),
+    );
+  } else if (payload.requiredGlpiUserId !== undefined) {
     const { recipient } = payload;
     const scopeKey = scopeOf(recipientIdentity(businessPhoneId, recipient));
     if (payload.closure)
@@ -150,7 +212,14 @@ export async function dispatchNextWhatsAppReply(
             select: { scopeKey: true },
           })
         : undefined;
-    if (!valid || (payload.closure && !consent) || expiresAt <= clock()) {
+    if (
+      !valid ||
+      (payload.closure && !consent) ||
+      (payload.closure &&
+        !payload.closure.event &&
+        (await directoryClosureOptedOut(store, payload.requiredGlpiUserId))) ||
+      expiresAt <= clock()
+    ) {
       await queue.updateMany({
         where: finalizable,
         data: { state: "EXPIRED" },

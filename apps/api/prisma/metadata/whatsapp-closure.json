@@ -39,6 +39,52 @@
         "whatsapp_closure_preferences_pkey": "Keeps a single latest grant per sender scope.",
         "whatsapp_closure_preferences_active_recipient": "Requires a verified positive GLPI ID and limits stored recipients to active grants."
       }
+    },
+    "whatsapp_directory_closure_cursors": {
+      "owner": "WhatsApp ticket activity notifications",
+      "classification": "INTERNAL",
+      "description": "Polling checkpoint for discovering GLPI closures independently of where the ticket was opened.",
+      "lifecycle": "Initialized per configured Meta business number on first use. Advanced after a complete scan. Retaining the activation time prevents historical replay.",
+      "columns": {
+        "business_phone_id": {
+          "description": "Meta business number ID whose outbound queue receives the notices.",
+          "classification": "INTERNAL"
+        },
+        "activated_at": {
+          "description": "Earliest GLPI closure eligible for this worker.",
+          "classification": "INTERNAL",
+          "unit": "UTC instant"
+        },
+        "scanned_until": {
+          "description": "Exclusive upper bound of the last complete scan. Later scans overlap to catch delayed visibility.",
+          "classification": "INTERNAL",
+          "unit": "UTC instant"
+        }
+      },
+      "objects": {
+        "whatsapp_directory_closure_cursors_pkey": "Keeps one activation boundary and checkpoint per business number.",
+        "whatsapp_directory_closure_cursors_order": "Keeps successful scan progress at or after activation."
+      }
+    },
+    "whatsapp_directory_notice_preferences": {
+      "owner": "WhatsApp ticket activity notifications",
+      "classification": "RESTRICTED",
+      "description": "Most recent explicit WhatsApp preference for directory-based closures per GLPI requester.",
+      "lifecycle": "Retained independently of expiring sender links so withdrawing notices continues to apply until explicit reactivation.",
+      "columns": {
+        "glpi_user_id": {
+          "description": "GLPI requester whose directory-based closures use this preference.",
+          "classification": "RESTRICTED"
+        },
+        "opted_out": {
+          "description": "Whether the requester withdrew directory-based closure notices.",
+          "classification": "RESTRICTED"
+        }
+      },
+      "objects": {
+        "whatsapp_directory_notice_preferences_pkey": "Keeps one directory closure choice per GLPI requester.",
+        "whatsapp_directory_notice_preferences_user": "Requires a positive GLPI user ID."
+      }
     }
   }
 }

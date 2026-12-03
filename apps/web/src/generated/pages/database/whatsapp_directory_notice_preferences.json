@@ -1,0 +1,42 @@
+{
+  "kind": "database",
+  "name": "whatsapp_directory_notice_preferences",
+  "description": "Most recent explicit WhatsApp preference for directory-based closures per GLPI requester.",
+  "owner": "WhatsApp ticket activity notifications",
+  "classification": "RESTRICTED",
+  "lifecycle": "Retained independently of expiring sender links so withdrawing notices continues to apply until explicit reactivation.",
+  "columns": [
+    {
+      "Column": "glpi_user_id",
+      "PostgreSQL type": "bigint",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "RESTRICTED",
+      "Meaning": "GLPI requester whose directory-based closures use this preference.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "opted_out",
+      "PostgreSQL type": "boolean",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "RESTRICTED",
+      "Meaning": "Whether the requester withdrew directory-based closure notices.",
+      "Null meaning": "—",
+      "Unit": "—"
+    }
+  ],
+  "constraints": [
+    {
+      "Object": "whatsapp_directory_notice_preferences_pkey",
+      "Physical definition": "PRIMARY KEY (glpi_user_id)",
+      "Purpose": "Keeps one directory closure choice per GLPI requester."
+    },
+    {
+      "Object": "whatsapp_directory_notice_preferences_user",
+      "Physical definition": "CHECK ((glpi_user_id > 0))",
+      "Purpose": "Requires a positive GLPI user ID."
+    }
+  ]
+}

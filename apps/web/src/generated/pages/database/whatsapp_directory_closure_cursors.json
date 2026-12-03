@@ -1,0 +1,52 @@
+{
+  "kind": "database",
+  "name": "whatsapp_directory_closure_cursors",
+  "description": "Polling checkpoint for discovering GLPI closures independently of where the ticket was opened.",
+  "owner": "WhatsApp ticket activity notifications",
+  "classification": "INTERNAL",
+  "lifecycle": "Initialized per configured Meta business number on first use. Advanced after a complete scan. Retaining the activation time prevents historical replay.",
+  "columns": [
+    {
+      "Column": "business_phone_id",
+      "PostgreSQL type": "text",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Meta business number ID whose outbound queue receives the notices.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "activated_at",
+      "PostgreSQL type": "timestamp(3) with time zone",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Earliest GLPI closure eligible for this worker.",
+      "Null meaning": "—",
+      "Unit": "UTC instant"
+    },
+    {
+      "Column": "scanned_until",
+      "PostgreSQL type": "timestamp(3) with time zone",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Exclusive upper bound of the last complete scan. Later scans overlap to catch delayed visibility.",
+      "Null meaning": "—",
+      "Unit": "UTC instant"
+    }
+  ],
+  "constraints": [
+    {
+      "Object": "whatsapp_directory_closure_cursors_order",
+      "Physical definition": "CHECK ((scanned_until >= activated_at))",
+      "Purpose": "Keeps successful scan progress at or after activation."
+    },
+    {
+      "Object": "whatsapp_directory_closure_cursors_pkey",
+      "Physical definition": "PRIMARY KEY (business_phone_id)",
+      "Purpose": "Keeps one activation boundary and checkpoint per business number."
+    }
+  ]
+}

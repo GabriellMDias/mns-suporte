@@ -10,17 +10,17 @@ MNS Suporte is an internal IT support channel for MNS employees. Employees use W
 2. Offer to open a ticket or list the employee's open tickets.
 3. Ask the employee for a title and a description and keep a resumable draft. Offer a relevant static instruction when one exists. The employee can mark it helpful, request more support, or skip to the review.
 4. Show the employee's title and allow optional photos, audio or PDFs at review. Explain that confirmation includes opt-in to WhatsApp ticket updates and provide an opt-out command. On confirmation, send the title and description to GLPI and attach any media. Leave category, location and impact to GLPI defaults, business rules and IT triage. Confirm creation after obtaining the GLPI ticket ID. Surface attachment failures independently from ticket creation.
-5. Check ownership in GLPI before displaying ticket details. Notify opted-in requesters of public support replies and observed status changes. Include the accepted solution in the closure notice during the customer service window. Use the approved closure template outside that window when available.
+5. Check ownership in GLPI before displaying ticket details. Notify opted-in requesters of public support replies and observed status changes. Send new GLPI closure notifications to requesters with eligible directory numbers across all ticket origins, subject to opt-out. Include the accepted solution when available. Use the approved closure template outside that window when available.
 
 Email password reset was retired from the product scope. The verification code proves access to the mailbox for onboarding.
 
 ## Delivery and data boundaries
 
 - Meta Cloud API carries conversations. Use a TLS webhook, verify its requests, scope incoming events to the configured business number, and persist supported inbound messages before acknowledging them. Use the business-scoped sender identifier when available and retain a supplied phone number only where needed for identity continuity and routing.
-- GLPI remains authoritative for employee directory records, ticket ownership, tickets, attachments and ticket status. Its service account receives scoped permissions. After an email code verifies a WhatsApp account, the bot can add its signed phone number to an available employee contact field. The local link remains usable when the directory update requires IT review.
+- GLPI remains authoritative for employee directory records, ticket ownership, tickets, attachments and ticket status. Its service account receives scoped permissions. A unique match for the signed WhatsApp number on an active GLPI user allows recognition before email entry. After an email code verifies a WhatsApp account, the bot can add its signed phone number to an available employee contact field. The local link remains usable when the directory update requires IT review.
 - PostgreSQL owns verified links, in-progress conversations, integration delivery state and job deduplication. Treat identifiers, user-provided support content and attachments as restricted. Exclude them from routine logs, keep media references only while needed for delivery to GLPI, and establish automated retention before real traffic.
 - Record ambiguous provider outcomes for reconciliation. A missing response after ticket submission may hide a successful creation. Replays or restarts must preserve the original intent and must not create a second ticket.
-- Existing GLPI tickets remain in GLPI. Reverify legacy identity links. Reconcile pending legacy notifications with the live GLPI status and the employee's verified identity before sending from the new service.
+- Existing GLPI tickets remain in GLPI. Recognize legacy numbers through current GLPI contacts. Discover future closures by their GLPI closure date and reconcile any outstanding legacy notifications before cutover.
 
 ## AI extension
 

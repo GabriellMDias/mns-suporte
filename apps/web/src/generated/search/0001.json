@@ -1,5 +1,32 @@
 [
   {
+    "id": "repository/apps/api/README",
+    "title": "API Runtime",
+    "group": "Workspace guides",
+    "kind": "repository",
+    "heading": "Request protection",
+    "anchor": "request-protection",
+    "text": "Request protection\nA module that exposes authenticated routes should apply request limiting before token verification and database access, as the reference module does with a process-local source-IP limit; health probes stay outside it. Exhaustion returns `429 RATE_LIMITED` in the public envelope with a bounded `Retry-After`. This is resource protection, not a product quota.\nProcess-local limiting uses the direct peer address; trusted proxies are not configured. A multi-replica or reverse-proxy deployment must define shared/edge limiting and trusted client-IP handling before promising fleet-wide or per-user limits.\n"
+  },
+  {
+    "id": "repository/apps/api/README",
+    "title": "API Runtime",
+    "group": "Workspace guides",
+    "kind": "repository",
+    "heading": "Lifecycle and diagnostics",
+    "anchor": "lifecycle-and-diagnostics",
+    "text": "Lifecycle and diagnostics\n`main.ts` validates configuration, initializes Pino/OpenTelemetry, then dynamically imports Fastify, Prisma, and composed modules before listening. Preserve that order for instrumented infrastructure. Incoming W3C trace context propagates; each request receives a fresh server-generated `x-request-id`. Errors follow the [public envelope](../../docs/api/error-contract.md). Logs and traces identify the service by the API package name.\nStartup reports initialization, liveness reports process-local health, and readiness becomes unavailable while draining or when a configured database is unavailable. A configured database is probed before readiness and through a bounded readiness check. SIGINT/SIGTERM trigger bounded HTTP, database, and telemetry shutdown.\nLogs and exported spans/metric dimensions use allowlisted operational fields. The runtime does not log payloads, raw URLs, headers, configuration objects, or arbitrary exception messages. Unexpected failures produce one sanitized diagnostic occurrence. A readiness failure or a lost response cannot prove that a prior write failed; see [delivery and side effects](../../docs/architecture/delivery-and-side-effects.md).\n"
+  },
+  {
+    "id": "repository/apps/web/AGENTS",
+    "title": "Web Application Instructions",
+    "group": "Agent instructions",
+    "kind": "repository",
+    "heading": "Web Application Instructions",
+    "anchor": "web-application-instructions",
+    "text": "Web Application Instructions\nUse [the web guide](README.md) for source locations, startup, and browser checks. Global repository instructions still apply.\nProduct workflows use the generated workspace SDK (`packages/sdk`) as the API boundary. The generic documentation explorer follows its [bounded OpenAPI execution contract](../../docs/architecture/living-documentation.md#safe-local-reading-and-api-exploration). Change API TypeBox contracts and regenerate OpenAPI/SDK through the [artifact workflow](../../docs/architecture/backend-execution-and-generated-artifacts.md); never import API implementation or hand-edit generated types.\nKeep URL-owned list scope/cursor and detail IDs in TanStack Router, API-owned state in TanStack Query, and temporary form state in React. Clear cached query data when the in-memory bearer token changes.\nBrowser input and UI visibility do not grant permission. Preserve visible authorization denials, stale-version conflicts, idempotency, and unknown-outcome recovery that a module's API defines, without reimplementing business rules in React. Compose module routes and navigation only in `src/modules.tsx`.\n`VITE_ORION_API_BASE_URL` is the only public API setting and must be a same-origin path. Keep credentials in memory, never URLs, storage, logs, or generated artifacts; server/development proxy targets remain outside browser configuration.\nMaintain exported component examples/metadata beside source under [living documentation ownership](../../docs/architecture/living-documentation.md); regenerate portal data and component Markdown rather than editing generated files.\nBefore adding equivalent UI, follow [inspect-before-implementing](../../docs/architecture/web-components.md#inspect-before-implementing): search the shared entry point, root/feature metadata, generated catalog and relevant private source/tests. Choose native/local UI when reuse does not match. Classify documented components by category, owner and reuse scope; every public shared component export needs metadata, while private helpers do not. Keep domain behavior in features and use product-owned semantic styling tokens.\nKeep internal portal imports behind the [build boundary](../../docs/architecture/living-documentation.md#build-and-deployment-boundary). Preserve the default production exclusion and its tests. Product layouts, branding, routes, and help remain application-owned; internal build selection never grants access or API permissions.\nRun focused `typecheck`, `build`, `bundle:check`, unit/browser/end-to-end checks as applicable, then root `pnpm validate` before substantial-work handoff. See [validation](../../docs/validation.md) for prerequisites and limits.\n"
+  },
+  {
     "id": "repository/apps/web/README",
     "title": "Web Application",
     "group": "Workspace guides",
@@ -889,50 +916,5 @@
     "heading": "Canonical database representations",
     "anchor": "canonical-database-representations",
     "text": "Canonical database representations\nOrion will distinguish between three related database representations.\n"
-  },
-  {
-    "id": "repository/docs/adr/0006-select-prisma-orm-for-database-access-and-migrations",
-    "title": "ADR-0006: Select Prisma ORM for Database Access and Migrations",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Authored persistence model",
-    "anchor": "authored-persistence-model",
-    "text": "Authored persistence model\nPrisma schema\n    → primary authored representation\n      for database structures Prisma can represent\n\n"
-  },
-  {
-    "id": "repository/docs/adr/0006-select-prisma-orm-for-database-access-and-migrations",
-    "title": "ADR-0006: Select Prisma ORM for Database Access and Migrations",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Released database evolution",
-    "anchor": "released-database-evolution",
-    "text": "Released database evolution\nversioned SQL migrations\n    → authoritative history of transitions\n      between released database states\n\n"
-  },
-  {
-    "id": "repository/docs/adr/0006-select-prisma-orm-for-database-access-and-migrations",
-    "title": "ADR-0006: Select Prisma ORM for Database Access and Migrations",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Complete current physical schema",
-    "anchor": "complete-current-physical-schema",
-    "text": "Complete current physical schema\nfully migrated PostgreSQL database\n    → authoritative complete physical schema\n\nThe complete migrated PostgreSQL schema is authoritative for physical database structures because it may contain features not completely represented by Prisma Schema Language.\nThese may include PostgreSQL extensions, specialized constraints, indexes, views, triggers, custom types, or other database-native behavior.\nGenerated database reference documentation should therefore ultimately be derived from or validated against an actually migrated PostgreSQL schema rather than relying exclusively on the Prisma schema.\n"
-  },
-  {
-    "id": "repository/docs/adr/0006-select-prisma-orm-for-database-access-and-migrations",
-    "title": "ADR-0006: Select Prisma ORM for Database Access and Migrations",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Database access",
-    "anchor": "database-access",
-    "text": "Database access\nPrisma Client will be the default database-access mechanism for persistence operations that it represents clearly and efficiently.\nTypical examples include:\nordinary creates, reads, updates, and deletes;\nrelational queries;\nfiltering;\nordering;\npagination;\nprojections;\ncommon transactional persistence operations.\nPrisma Client should not be forced onto queries for which explicit SQL provides a materially clearer, safer, or more efficient implementation.\nFor specialized or complex database operations, Orion may use **TypedSQL or explicit parameterized SQL**.\nExamples may include:\ncomplex reporting queries;\ncommon table expressions;\nadvanced aggregations;\nwindow functions;\nspecialized PostgreSQL functionality;\nperformance-sensitive queries;\nvector similarity operations;\noperations unsupported or poorly represented by Prisma Client.\nThe choice between Prisma Client and explicit SQL should be based on clarity, correctness, maintainability, type safety where practical, and demonstrated database behavior rather than a requirement that every query use the ORM abstraction.\nExplicit SQL must remain parameterized where external values are involved and must follow Orion's security and database policies.\n"
-  },
-  {
-    "id": "repository/docs/adr/0006-select-prisma-orm-for-database-access-and-migrations",
-    "title": "ADR-0006: Select Prisma ORM for Database Access and Migrations",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Migration tooling",
-    "anchor": "migration-tooling",
-    "text": "Migration tooling\nOrion will use **Prisma Migrate** as its primary migration-generation and deployment tooling.\nDatabase evolution will be represented through version-controlled SQL migration files.\nThe normal development flow is:\nchange persistence schema\n    ↓\ngenerate migration\n    ↓\ninspect generated SQL\n    ↓\nadjust SQL when necessary\n    ↓\nvalidate migration\n    ↓\ncommit schema and migration\n\nGenerated migrations must be reviewed before they become part of released migration history.\nGenerated SQL is not assumed to be operationally safe merely because it was produced by Prisma.\nMigrations involving large tables, backfills, constraint changes, destructive operations, compatibility periods, or zero-downtime requirements may require manually edited or multi-step SQL migrations.\nOrion's existing migration policy remains authoritative:\nreleased migration history\n    → immutable\n\nunreleased development migration history\n    → refinable\n\nBefore release, migrations may be regenerated, consolidated, reordered, or removed when doing so produces a smaller coherent migration history and no durable environment depends on the previous history.\nAfter a migration reaches an environment whose migration history is considered durable, changes must be represented by new migrations.\n"
   }
 ]

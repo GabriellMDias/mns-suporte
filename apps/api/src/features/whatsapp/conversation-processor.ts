@@ -12,6 +12,8 @@ import {
 } from "./closure-preferences.js";
 import {
   finishVerification,
+  greetMenu,
+  isMainMenu,
   readConversationInput,
   readConversationState,
   routeConversation,
@@ -33,11 +35,18 @@ type Transaction = Pick<
   | "whatsAppTroubleshootingFeedback"
   | "whatsAppTicketSubmission"
   | "whatsAppClosurePreference"
+  | "whatsAppDirectoryNoticePreference"
 >;
 type Identity = Pick<
   ReturnType<typeof createIdentityVerification>,
   "requestVerification" | "confirmVerification"
->;
+> &
+  Partial<
+    Pick<
+      ReturnType<typeof createIdentityVerification>,
+      "recognizeDirectoryPhone"
+    >
+  >;
 export type ReplyAddress = {
   scopeKey: string;
   recipient: OutboundPayload["recipient"];
@@ -52,7 +61,11 @@ type Claim = {
   id: string;
   lookup?: { requesterId: number; query: TicketQuery };
 };
-type ProcessResult = Claim | { kind: "idle" | "processed" };
+type ProcessResult =
+  | Claim
+  | { kind: "identify"; message: WhatsAppInboundMessage }
+  | { kind: "personalize"; messageId: string; userId: number }
+  | { kind: "idle" | "processed" };
 
 const claimLifetime = 45_000;
 const lookupReplyLifetime = 60_000;
@@ -125,17 +138,27 @@ export async function applyMove(
     create: { scopeKey: address.scopeKey, ...next },
     update: next,
   });
-  if (move.closurePreference)
+  if (move.closurePreference) {
+    const optedOut = move.closurePreference === "disable";
+    const glpiUserId =
+      move.closurePreference === "disable"
+        ? await verifiedUser(tx, address.scopeKey, now)
+        : move.closurePreference.requesterId;
     await saveClosurePreference(
       tx,
       address.scopeKey,
       address.recipient,
       move.closurePreference,
       now,
-      move.closurePreference === "disable"
-        ? await verifiedUser(tx, address.scopeKey, now)
-        : undefined,
+      glpiUserId,
     );
+    if (glpiUserId !== undefined)
+      await tx.whatsAppDirectoryNoticePreference.upsert({
+        where: { glpiUserId },
+        create: { glpiUserId, optedOut },
+        update: { optedOut },
+      });
+  }
   if (move.submission) {
     const { draftId, requesterId, title, description, mediaIds } =
       move.submission;
@@ -222,13 +245,19 @@ export function createConversationProcessor(
     businessPhoneId: string;
     supportContact: string;
     readOwnedTickets: ReturnType<typeof createGlpiClient>["readOwnedTickets"];
+    readUserFirstName?: ReturnType<
+      typeof createGlpiClient
+    >["readUserFirstName"];
   },
   identity: Identity,
   clock = () => new Date(),
 ) {
   const { businessPhoneId, supportContact, readOwnedTickets } = options;
 
-  async function prepare(): Promise<ProcessResult> {
+  async function prepare(
+    identifiedMessageId?: string,
+    profile?: { messageId: string; userId: number; firstName?: string },
+  ): Promise<ProcessResult> {
     return store.$transaction(async (tx) => {
       // A short lock serializes inbox order per business number across API replicas.
       const [control] = await tx.$queryRaw<{ acquired: boolean }[]>`
@@ -269,6 +298,14 @@ export function createConversationProcessor(
           ? await verifiedUser(tx, address.scopeKey, now)
           : undefined;
       if (!action) {
+        if (
+          userId === undefined &&
+          message.senderPhone &&
+          identity.recognizeDirectoryPhone &&
+          message.messageId !== identifiedMessageId
+        ) {
+          return { kind: "identify", message };
+        }
         const state = await stateFor(tx, address.scopeKey);
         const move = routeConversation(state, input, {
           userId,
@@ -280,7 +317,24 @@ export function createConversationProcessor(
           draftId: randomUUID(),
           now,
         });
-        await applyMove(tx, address, businessPhoneId, move, now);
+        const sameProfile =
+          profile?.messageId === message.messageId && profile.userId === userId;
+        if (
+          isMainMenu(move) &&
+          userId !== undefined &&
+          options.readUserFirstName &&
+          !sameProfile
+        )
+          return { kind: "personalize", messageId: message.messageId, userId };
+        const personalized =
+          sameProfile && isMainMenu(move) && profile.firstName;
+        await applyMove(
+          tx,
+          personalized ? { ...address, requiredGlpiUserId: userId } : address,
+          businessPhoneId,
+          personalized ? greetMenu(move, personalized) : move,
+          now,
+        );
         action = move.action ? actions[move.action] : null;
         if (action === "QUERY_TICKETS" && userId !== undefined)
           requesterId = BigInt(userId);
@@ -344,6 +398,16 @@ export function createConversationProcessor(
     const phoneSync =
       confirmation?.kind === "verified" ? confirmation.phoneSync : undefined;
 
+    const verifiedId =
+      !lookup && options.readUserFirstName
+        ? await verifiedUser(store, address.scopeKey, clock())
+        : undefined;
+    const firstName =
+      verifiedId === undefined
+        ? undefined
+        : await options.readUserFirstName?.(verifiedId, signal);
+    if (signal.aborted) return;
+
     await store.$transaction(async (tx) => {
       const now = clock();
       const accepted = await tx.whatsAppInboundMessage.updateMany({
@@ -386,18 +450,23 @@ export function createConversationProcessor(
       const state = await stateFor(tx, address.scopeKey);
       await applyMove(
         tx,
-        address,
+        firstName && verifiedId === userId
+          ? { ...address, requiredGlpiUserId: userId }
+          : address,
         businessPhoneId,
-        finishVerification(
-          state,
-          userId,
-          action === "REQUEST_CODE" ? "email" : "code",
-          confirmation?.kind === "verified" &&
-            confirmation.glpiUserId === userId &&
-            phoneSync &&
-            phoneSync !== "already_present"
-            ? phoneSync === "updated"
-            : undefined,
+        greetMenu(
+          finishVerification(
+            state,
+            userId,
+            action === "REQUEST_CODE" ? "email" : "code",
+            confirmation?.kind === "verified" &&
+              confirmation.glpiUserId === userId &&
+              phoneSync &&
+              phoneSync !== "already_present"
+              ? phoneSync === "updated"
+              : undefined,
+          ),
+          verifiedId === userId ? firstName : undefined,
         ),
         now,
       );
@@ -406,7 +475,20 @@ export function createConversationProcessor(
 
   return async (signal: AbortSignal): Promise<boolean> => {
     if (signal.aborted) return false;
-    const next = await prepare();
+    let next = await prepare();
+    if (next.kind === "identify" && !signal.aborted) {
+      const { message } = next;
+      // The directory request runs outside the inbox transaction. Re-read the
+      // head and its current binding before routing this message.
+      await identity.recognizeDirectoryPhone?.(message, message.messageId);
+      if (!signal.aborted) next = await prepare(message.messageId);
+    }
+    if (next.kind === "personalize" && !signal.aborted) {
+      const { messageId, userId } = next;
+      const firstName = await options.readUserFirstName?.(userId, signal);
+      if (!signal.aborted)
+        next = await prepare(messageId, { messageId, userId, firstName });
+    }
     if (next.kind === "claim" && !signal.aborted) await complete(next, signal);
     return next.kind !== "idle";
   };

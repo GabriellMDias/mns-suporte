@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Database } from "../../database.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import type { ClosurePreferenceAction } from "./conversation.js";
@@ -65,7 +65,9 @@ export async function readCustomerWindow(
   const cutoff = new Date(now.getTime() - customerWindowMs);
   const latest = await tx.whatsAppInboundMessage.findFirst({
     where: {
-      ...recipientIdentity(businessPhoneId, recipient),
+      ...(recipient.kind === "phone"
+        ? { businessPhoneId, senderPhone: recipient.value }
+        : recipientIdentity(businessPhoneId, recipient)),
       occurredAt: { gt: cutoff, lte: now },
       receivedAt: { lte: now },
     },
@@ -78,4 +80,45 @@ export async function readCustomerWindow(
       customerWindowMs,
   );
   return endsAt > now ? endsAt : undefined;
+}
+
+export async function directoryClosureOptedOut(
+  store: Pick<Database, "whatsAppDirectoryNoticePreference">,
+  glpiUserId: number,
+): Promise<boolean> {
+  const preference = await store.whatsAppDirectoryNoticePreference.findUnique({
+    where: { glpiUserId },
+    select: { optedOut: true },
+  });
+  return preference?.optedOut ?? false;
+}
+
+export function directoryClosureNoticeId(
+  businessPhoneId: string,
+  ticketId: number,
+  closedAt: string,
+  userId: number,
+) {
+  const hash = createHash("sha256")
+    .update(
+      JSON.stringify([
+        "glpi-closure",
+        businessPhoneId,
+        ticketId,
+        closedAt,
+        userId,
+      ]),
+    )
+    .digest("hex");
+  return (
+    hash.slice(0, 8) +
+    "-" +
+    hash.slice(8, 12) +
+    "-8" +
+    hash.slice(13, 16) +
+    "-8" +
+    hash.slice(17, 20) +
+    "-" +
+    hash.slice(20, 32)
+  );
 }

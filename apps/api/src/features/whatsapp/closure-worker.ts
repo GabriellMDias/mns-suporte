@@ -4,6 +4,8 @@ import type { WhatsAppTicketSubmission } from "../../generated/prisma/client.js"
 import type { createGlpiClient } from "../../integrations/glpi/client.js";
 import {
   closurePollIntervalMs,
+  directoryClosureNoticeId,
+  directoryClosureOptedOut,
   readCustomerWindow,
 } from "./closure-preferences.js";
 import { scopeOf } from "./identity-code.js";
@@ -48,7 +50,14 @@ type IdentityStore = Pick<
 
 export function createClosureWorker(
   store: Database,
-  options: { businessPhoneId: string; templateConfigured: boolean },
+  options: {
+    businessPhoneId: string;
+    templateConfigured: boolean;
+    readUserFirstName?: ReturnType<
+      typeof createGlpiClient
+    >["readUserFirstName"];
+    readClosurePhone?: ReturnType<typeof createGlpiClient>["readClosurePhone"];
+  },
   readOwnedTickets: ReturnType<typeof createGlpiClient>["readOwnedTickets"],
   clock = () => new Date(),
   readActivity?: ReturnType<typeof createGlpiClient>["readTicketActivity"],
@@ -166,6 +175,40 @@ export function createClosureWorker(
       return true;
     }
 
+    let directoryHandlesClosure = false;
+    const directoryClosedAt = activity?.closedAt;
+    if (
+      ticket.status === 6 &&
+      cursor?.status !== 6 &&
+      options.readClosurePhone &&
+      directoryClosedAt
+    ) {
+      const activation = await store.whatsAppDirectoryClosureCursor.findUnique({
+        where: { businessPhoneId },
+        select: { activatedAt: true },
+      });
+      if (!activation) {
+        await schedule(retryMs);
+        return true;
+      }
+      const closedTime = Date.parse(directoryClosedAt.replace(" ", "T") + "Z");
+      if (closedTime >= +activation.activatedAt) {
+        const phone = await options.readClosurePhone(requesterId, signal);
+        if (signal.aborted) return true;
+        if (phone === undefined) {
+          await schedule(retryMs);
+          return true;
+        }
+        directoryHandlesClosure = phone !== null;
+      }
+    }
+
+    const firstName =
+      ticket.status === 6 && cursor?.status !== 6 && !directoryHandlesClosure
+        ? await options.readUserFirstName?.(requesterId, signal)
+        : undefined;
+    if (signal.aborted) return true;
+
     const consentId = watch.closureConsentId;
     await store.$transaction(async (tx) => {
       const checkedAt = clock();
@@ -197,8 +240,13 @@ export function createClosureWorker(
         followupId: previous.followupId,
       };
       const statusChanged = previous.status !== ticket.status;
+      const optedOut =
+        closed && (await directoryClosureOptedOut(tx, requesterId));
+      const skipClosure = directoryHandlesClosure || optedOut;
       const sendStatus =
-        statusChanged && (window || (closed && templateConfigured));
+        statusChanged &&
+        !skipClosure &&
+        (window || (closed && templateConfigured));
       const sendFollowups = !!window && trackActivity;
       const unread = (activity?.followups ?? []).filter(
         (item) => item.id > previous.followupId,
@@ -214,10 +262,10 @@ export function createClosureWorker(
           next.followupId,
           ...followups.map((item) => item.id),
         );
-      if (sendStatus) next.status = ticket.status;
+      if (sendStatus || skipClosure) next.status = ticket.status;
       if (closed) next.closedAt = previous.closedAt ?? checkedAt.toISOString();
       const waitingForWindow =
-        (statusChanged && !sendStatus) ||
+        (statusChanged && !sendStatus && !skipClosure) ||
         (cursor && pendingFollowups && !window);
       const retire =
         closed &&
@@ -238,11 +286,7 @@ export function createClosureWorker(
         },
       });
       if (saved.count !== 1) return;
-      const title = ticket.title
-        .replace(/[\s\p{Cc}]+/gu, " ")
-        .trim()
-        .slice(0, 200)
-        .toWellFormed();
+      const title = closureTitle(ticket.title);
       const heading =
         "Atualização do seu chamado #" +
         ticketId +
@@ -253,34 +297,52 @@ export function createClosureWorker(
       const solution =
         activity?.solution ?? "Nenhuma solução foi registrada no GLPI.";
       const enqueue = async (body: string, event?: "status" | "followup") => {
-        const id =
-          event ||
-          (await tx.whatsAppOutboundMessage.findUnique({
-            where: { id: watch.draftId },
-            select: { id: true },
-          }))
+        const sameClosure =
+          !event && directoryClosedAt && options.readClosurePhone;
+        const id = sameClosure
+          ? directoryClosureNoticeId(
+              businessPhoneId,
+              ticketId,
+              directoryClosedAt,
+              requesterId,
+            )
+          : event ||
+              (await tx.whatsAppOutboundMessage.findUnique({
+                where: { id: watch.draftId },
+                select: { id: true },
+              }))
             ? randomUUID()
             : watch.draftId;
-        await enqueueWhatsAppReply(tx, {
-          id,
-          businessPhoneId,
-          expiresAt:
-            event || !templateConfigured
-              ? window!
-              : new Date(+checkedAt + noticeLifetimeMs),
-          payload: {
-            recipient: current.recipient,
-            content: { type: "text", body },
-            requiredGlpiUserId: requesterId,
-            closure: {
-              consentId,
-              ticketId,
-              ...(event
-                ? { event }
-                : { details: { title: title || "Sem título", solution } }),
+        await enqueueWhatsAppReply(
+          tx,
+          {
+            id,
+            businessPhoneId,
+            expiresAt:
+              event || !templateConfigured
+                ? window!
+                : new Date(+checkedAt + noticeLifetimeMs),
+            payload: {
+              recipient: current.recipient,
+              content: { type: "text", body },
+              requiredGlpiUserId: requesterId,
+              closure: {
+                consentId,
+                ticketId,
+                ...(event
+                  ? { event }
+                  : {
+                      details: {
+                        title,
+                        solution,
+                        ...(firstName ? { firstName } : {}),
+                      },
+                    }),
+              },
             },
           },
-        });
+          sameClosure ? "retain_first" : "validate",
+        );
       };
       if (sendFollowups) {
         for (const item of followups) {
@@ -294,7 +356,8 @@ export function createClosureWorker(
       if (sendStatus) {
         if (closed) {
           await enqueue(
-            heading +
+            (firstName ? `Olá, ${firstName}!\n\n` : "") +
+              heading +
               "\n\nSolução:\n" +
               solution +
               "\n\nSeu chamado foi finalizado pela equipe de TI.",
@@ -306,4 +369,14 @@ export function createClosureWorker(
     });
     return true;
   };
+}
+
+export function closureTitle(title: string): string {
+  return (
+    title
+      .replace(/[\s\p{Cc}]+/gu, " ")
+      .trim()
+      .slice(0, 200)
+      .toWellFormed() || "Sem título"
+  );
 }

@@ -7,6 +7,7 @@ import {
   saveClosurePreference,
 } from "../../src/features/whatsapp/closure-preferences.js";
 import { createClosureWorker } from "../../src/features/whatsapp/closure-worker.js";
+import { createDirectoryClosureWorker } from "../../src/features/whatsapp/directory-closure-worker.js";
 import type { SendReply } from "../../src/features/whatsapp/graph-client.js";
 import { isOutboundPayload } from "../../src/features/whatsapp/outbound-contract.js";
 import { scopeOf } from "../../src/features/whatsapp/identity-code.js";
@@ -367,5 +368,107 @@ it("queues a public reply, status change and full solution once", async () => {
     ).toMatchObject({
       noticeCursor: { status: 6, followupId: 9 },
     });
+  });
+}, 120_000);
+
+it("discovers new closures of standalone GLPI tickets, honors opt-outs, and deduplicates overlapping scans", async () => {
+  await withClosureFixture(async (db, clock, advance) => {
+    const noWhatsAppAccount = 97;
+    const optedOut = 98;
+    await db.whatsAppDirectoryNoticePreference.create({
+      data: { glpiUserId: optedOut, optedOut: true },
+    });
+    const events: { id: number; closedAt: string }[] = [];
+    const directory = {
+      readRecentClosures: vi.fn(() =>
+        Promise.resolve({
+          tickets: events,
+          nextId: undefined,
+        }),
+      ),
+      readClosureRecipients: vi.fn(() =>
+        Promise.resolve({
+          title: "Opened before the WhatsApp bot",
+          solvedAt: undefined,
+          requesterIds: [noWhatsAppAccount, optedOut],
+        }),
+      ),
+      readClosurePhone: vi.fn(() => Promise.resolve("5511990000100")),
+      readClosureSolution: vi.fn(() =>
+        Promise.resolve({
+          solution: "Accepted solution",
+        }),
+      ),
+    };
+    const worker = () =>
+      createDirectoryClosureWorker(db, businessPhoneId, directory, clock);
+    expect(await worker()(signal)).toBe(false);
+    expect(directory.readRecentClosures).not.toHaveBeenCalled();
+    const cutoff = new Date(Math.floor(+clock() / 1000) * 1000);
+    advance(2000);
+    events.push({
+      id: 901,
+      closedAt: clock().toISOString().slice(0, 19).replace("T", " "),
+    });
+    advance(2000);
+    await Promise.all([worker()(signal), worker()(signal)]);
+    expect(directory.readRecentClosures).toHaveBeenCalledWith(
+      cutoff,
+      new Date(+cutoff + 4000),
+      0,
+      signal,
+    );
+    expect(await db.whatsAppTicketSubmission.count()).toBe(0);
+    expect(
+      await db.whatsAppVerifiedIdentity.count({
+        where: { glpiUserId: noWhatsAppAccount },
+      }),
+    ).toBe(0);
+    const [intent] = await db.whatsAppOutboundMessage.findMany();
+    expect(intent).toMatchObject({
+      payload: {
+        requiredGlpiUserId: noWhatsAppAccount,
+        recipient: { kind: "phone", value: "5511990000100" },
+        closure: {
+          ticketId: 901,
+          details: {
+            title: "Opened before the WhatsApp bot",
+            solution: "Accepted solution",
+          },
+        },
+      },
+    });
+    expect(await db.whatsAppOutboundMessage.count()).toBe(1);
+
+    const send = vi.fn<SendReply>();
+    const recheck = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(false);
+    const dispatch = () =>
+      dispatchNextWhatsAppReply(
+        db,
+        businessPhoneId,
+        send,
+        signal,
+        clock,
+        recheck,
+      );
+    expect(await dispatch()).toBe(true);
+    expect(
+      await db.whatsAppOutboundMessage.findUnique({ where: { id: intent.id } }),
+    ).toMatchObject({ state: "PENDING", attempts: 0 });
+    advance(60_000);
+    expect(await dispatch()).toBe(true);
+    expect(
+      await db.whatsAppOutboundMessage.findUnique({ where: { id: intent.id } }),
+    ).toMatchObject({ state: "EXPIRED" });
+    expect(recheck.mock.calls[1]).toEqual([
+      events[0],
+      noWhatsAppAccount,
+      "5511990000100",
+      signal,
+    ]);
+    expect(send).not.toHaveBeenCalled();
   });
 }, 120_000);

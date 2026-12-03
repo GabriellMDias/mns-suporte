@@ -46,7 +46,7 @@ Confirm that the app shows the new URL, `messages` is still subscribed, and the 
 
 For a manual inbound test, the approved participant replies `Oi` to the test message or sends it to the pilot number. Verify that the signed callback was acknowledged and the inbound count for the pilot number increased in the local database. The receiver only acknowledges webhooks. Guided replies and GLPI submission belong to the separately authorized full conversation pilot.
 
-In the full conversation pilot, start onboarding with `Oi` and submit the corporate email from each WhatsApp account. Use one number listed uniquely on the corresponding active GLPI user and another number that is absent from the directory. Verify that the listed number receives the menu without email delivery and the unlisted number requires its own code. Inspect both links under the same GLPI user in MNS Suporte.
+In the full conversation pilot, start onboarding with `Oi` from each WhatsApp account. Use one number listed uniquely on the corresponding active GLPI user and another number that is absent from the directory. Verify that the listed number receives the menu without being asked for email and the unlisted number must submit a corporate email and verify its code. Inspect both links under the same GLPI user in MNS Suporte.
 
 For the next live checks, use an approved corporate mailbox and verify receipt of its test code separately from SMTP authentication. Use the GLPI homologation environment, or obtain explicit authorization for the legacy environment and the synthetic record scope. Record the approved requester and unique draft reference before the first submission. Confirm the resulting ticket ID in GLPI. If the create outcome is ambiguous, search for that reference before considering another create request. Enable the closure template only after Meta reports approval for the pilot account.
 
@@ -78,7 +78,7 @@ For the next live checks, use an approved corporate mailbox and verify receipt o
 
    Take a pre-change backup of any existing database before starting a new migration image. Compose waits for PostgreSQL and a successful migration and grants job. The API refuses production startup when WhatsApp dispatch, GLPI or email settings are incomplete. If startup fails, check the authorized settings and the migration job's exit status. Stop before repeating a migration whose result is unclear.
 
-4. Verify `/health/ready` on the API loopback port and confirm the running image digest. The company reverse proxy must terminate TLS and forward the Meta callback path `/webhooks/whatsapp` while preserving its raw request body. Keep PostgreSQL and health diagnostics private. Check the callback challenge and a synthetic end-to-end conversation during the pilot.
+4. Verify `/health/ready` on the API loopback port and confirm the running image digest. The company reverse proxy must terminate TLS and forward the Meta callback path `/webhooks/whatsapp` while preserving its raw request body. Keep PostgreSQL and health diagnostics private. Check the callback challenge and a synthetic end-to-end conversation during the pilot. For directory-based closures, configure the [approved closure template](../../apps/api/README.md#whatsapp-closure-notices), confirm the GLPI account can read tickets, requester actors and user contacts, and verify the activation checkpoint exists before closing the authorized test ticket. Confirm a signed Meta delivery status for the resulting notice. Review `whatsapp_directory_closure_unavailable` if the scan does not advance.
 
 ## Back up
 
@@ -125,6 +125,7 @@ Production maintenance runs one pruning pass per hour, with up to 250 rows per c
 | Received WhatsApp content                     | Redact processed bodies and media references after two days. Keep sender and event identifiers for service-window checks and redelivery deduplication for 30 days from receipt. |
 | Identity challenges                           | Delete after two days from issuance.                                                                                                                                            |
 | Identity links and closure preferences        | Keep expired links for 30 days after expiry. Purge withdrawn grants after 30 days and aged grants without a matching current or grace-period link.                              |
+| Directory notice preferences | Preserve the latest choice per requester across local identity and consent expiry. |
 | Conversation drafts                           | Delete after 30 days of inactivity. An unfinished submission keeps its draft. An uncertain submission keeps its draft for its 180-day reconciliation period.                    |
 | Outbound intents and troubleshooting feedback | Remove expired outbound records after 90 days from the dispatch deadline and troubleshooting feedback 90 days after recording.                                                  |
 | Ticket submissions                            | Remove terminal records after 180 days when their closure watch has ended. Keep unfinished submissions and active watches. GLPI holds the authoritative support records.        |

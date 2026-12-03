@@ -3,6 +3,7 @@ import { Value } from "typebox/value";
 import type { WhatsAppOutboundConfig } from "../../config.js";
 import {
   detailedClosureTemplateName,
+  personalizedClosureTemplateName,
   providerIdentifier,
   type OutboundPayload,
 } from "./outbound-contract.js";
@@ -60,6 +61,8 @@ function messageRequest(
   templateName?: string,
 ) {
   const { recipient, content } = payload;
+  const personalized = templateName === personalizedClosureTemplateName;
+  const firstName = payload.closure?.details?.firstName;
   const address =
     recipient.kind === "phone"
       ? { to: recipient.value }
@@ -79,8 +82,17 @@ function messageRequest(
               {
                 type: "body",
                 parameters: [
+                  ...(personalized
+                    ? [
+                        {
+                          type: "text",
+                          text: firstName ? `${firstName}!` : "tudo bem?",
+                        },
+                      ]
+                    : []),
                   { type: "text", text: String(payload.closure.ticketId) },
-                  ...(templateName === detailedClosureTemplateName
+                  ...(personalized ||
+                  templateName === detailedClosureTemplateName
                     ? [
                         {
                           type: "text",

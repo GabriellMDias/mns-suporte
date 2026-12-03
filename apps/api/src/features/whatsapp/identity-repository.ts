@@ -130,6 +130,16 @@ export function createPostgresIdentityRepository(
           (current.revokedAt || current.glpiUserId !== BigInt(userId))
         )
           return false;
+        if (input.fromInbox) {
+          if (current && current.expiresAt > now) return true;
+          if (!(await recordReceipt(tx, eventKey, scopeKey, now))) return false;
+          await tx.whatsAppIdentityEvent.updateMany({
+            where: { scopeKey, active: true },
+            data: clearChallenge,
+          });
+          await saveLink(tx, input, BigInt(userId));
+          return true;
+        }
         const reserved = await tx.whatsAppIdentityEvent.updateMany({
           where: {
             eventKey,
