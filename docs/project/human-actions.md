@@ -51,3 +51,15 @@ The owner made the repository public on 2026-11-26. The active ruleset now enfor
 **Status** Pending for company deployment. **Owner** Corporate identity administrator.
 
 Provide the approved issuer, API audience and JWKS endpoint. Grant the read and revocation scopes to the appropriate IT staff. The service can continue to use its independently authenticated WhatsApp webhook while operator access is unavailable. Affects the enablement of PJ-20 in PJ-18.
+
+## PH-13
+
+- [ ] Provision the single operator credential and verify staging ingress for the new console.
+
+**Status** Pending. **Owner** MNS infrastructure administrator and IT. Apply the [web console runbook](../runbooks/web-operations.md) on the staging topology.
+
+## PH-14
+
+- [ ] Confirm the account currency, current Brazil rate versions and access to the Meta pricing analytics endpoint and invoice.
+
+**Status** Pending. **Owner** Meta account owner and MNS Finance. Verify representative signed status payloads and compare the console estimates to the actual invoice before financial use.

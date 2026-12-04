@@ -42,7 +42,7 @@ export function createTicketSubmissionWorker(
   readMedia: MediaReader,
   clock = () => new Date(),
 ) {
-  const { businessPhoneId, supportContact } = options;
+  const { businessPhoneId } = options;
   const submissions = store.whatsAppTicketSubmission;
 
   async function claimNext(): Promise<Claim | undefined> {
@@ -177,6 +177,7 @@ export function createTicketSubmissionWorker(
           updatedAt: now,
           state,
           ticketId,
+          ...(outcome.kind === "created" ? { openedAt: now } : {}),
           ...(outcome.kind === "created" && claim.closureConsentId
             ? {
                 closureCheckAt: new Date(now.getTime() + closurePollIntervalMs),
@@ -202,6 +203,10 @@ export function createTicketSubmissionWorker(
         draft.ownerId !== Number(claim.requesterId)
       )
         return;
+      const settings = await tx.whatsAppOperationalSettings.findUnique({
+        where: { id: 1 },
+      });
+      const supportContact = settings?.supportContact ?? options.supportContact;
       let move: ConversationMove;
       if (state === "UNCERTAIN") {
         move = uncertainTicket(draft, supportContact);
@@ -256,6 +261,7 @@ export function createTicketSubmissionWorker(
           recipient: payload.recipient,
           expiresAt: currentUser === draft.ownerId ? claim.replyExpiresAt : now,
           requiredGlpiUserId: draft.ownerId,
+          supportSessionId: claim.supportSessionId ?? undefined,
         },
         businessPhoneId,
         move,

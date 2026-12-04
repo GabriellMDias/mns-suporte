@@ -1,0 +1,87 @@
+{
+  "kind": "database",
+  "name": "whatsapp_pricing_rates",
+  "description": "Immutable versions of reference tariffs for estimation.",
+  "owner": "WhatsApp web operations",
+  "classification": "INTERNAL",
+  "lifecycle": "Retains reference rates for reproducibility and future effective periods.",
+  "columns": [
+    {
+      "Column": "id",
+      "PostgreSQL type": "uuid",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Opaque application identifier.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "market",
+      "PostgreSQL type": "text",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Recipient market covered by this unit rate.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "currency",
+      "PostgreSQL type": "text",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Currency of the configured tariff.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "category",
+      "PostgreSQL type": "text",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Meta pricing category covered by the rate.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "unit_amount",
+      "PostgreSQL type": "numeric(14,6)",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Decimal reference amount per demonstrated billable delivery.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "effective_from",
+      "PostgreSQL type": "timestamp(3) with time zone",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Local date boundary at which the tariff starts to apply.",
+      "Null meaning": "—",
+      "Unit": "—"
+    }
+  ],
+  "constraints": [
+    {
+      "Object": "admin_rate_positive",
+      "Physical definition": "CHECK ((unit_amount > (0)::numeric))",
+      "Purpose": "Requires a positive reference tariff."
+    },
+    {
+      "Object": "whatsapp_pricing_rates_pkey",
+      "Physical definition": "PRIMARY KEY (id)",
+      "Purpose": "Keeps unique reference identifiers."
+    },
+    {
+      "Object": "whatsapp_pricing_rates_version_key",
+      "Physical definition": "UNIQUE (market, currency, category, effective_from)",
+      "Purpose": "Allows only one tariff per market, currency, category and starting date."
+    }
+  ]
+}

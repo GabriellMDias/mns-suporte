@@ -1,3 +1,7 @@
+import { admin, adminErrors } from "./admin/contracts.js";
+import { createOperationalEvidence } from "./admin/evidence.js";
+import { registerAdmin } from "./admin/routes.js";
+import { createAdminSession } from "./admin/session.js";
 import type { ApiModule } from "../../module.js";
 import { createGlpiClient } from "../../integrations/glpi/client.js";
 import {
@@ -34,15 +38,29 @@ export const whatsAppModule: ApiModule = {
   name: "whatsapp",
   tag: "WhatsApp webhook",
   requires: ["database", "whatsappWebhook"],
-  operations: [...webhookOperations, ...identityAdminOperations],
-  errors: { ...webhookErrors, ...identityAdminErrors },
-  activate: ({ database, whatsappWebhook, whatsappConversation, verifier }) => {
+  operations: [
+    ...webhookOperations,
+    ...identityAdminOperations,
+    ...Object.values(admin),
+  ],
+  errors: { ...webhookErrors, ...identityAdminErrors, ...adminErrors },
+  activate: ({
+    database,
+    whatsappWebhook,
+    whatsappConversation,
+    verifier,
+    whatsappAdmin,
+  }) => {
     const store = database!;
     const config = whatsappWebhook!;
     return {
       name: "whatsapp",
       register(app) {
-        registerIdentityAdministration(app, store, verifier);
+        const sessions = createAdminSession(store, whatsappAdmin);
+        const evidence = createOperationalEvidence();
+        const observe = (name: string) => (ok: boolean) =>
+          evidence.record("worker:" + name, ok);
+        registerIdentityAdministration(app, store, verifier, sessions);
         registerWhatsAppWebhook(app, config, async ({ messages, statuses }) => {
           await store.$transaction(async (transaction) => {
             if (messages.length > 0) {
@@ -97,9 +115,18 @@ export const whatsAppModule: ApiModule = {
               statuses,
             );
           });
+          if (messages.length || statuses.length)
+            evidence.record("whatsapp", true);
         });
         const glpi =
           whatsappConversation && createGlpiClient(whatsappConversation.glpi);
+        registerAdmin(app, store, sessions, {
+          phone: config.phoneNumberId,
+          config: whatsappAdmin,
+          evidence,
+          supportContact: whatsappConversation?.supportContact,
+          verifyTicket: glpi?.verifyTicketDraftReference,
+        });
         if (whatsappConversation && config.outbound && glpi) {
           const sendCode = createVerificationMailer(
             whatsappConversation.identity.smtp,
@@ -107,11 +134,17 @@ export const whatsAppModule: ApiModule = {
           const identity = createIdentityVerification(
             createPostgresIdentityRepository(store),
             whatsappConversation.identity,
-            (email) => glpi.findActiveUserByEmail(email),
+            async (email) => {
+              const result = await glpi.findActiveUserByEmail(email);
+              evidence.record("glpi", result.kind !== "unavailable");
+              return result;
+            },
             async (recipient, code) => {
               try {
                 await sendCode(recipient, code);
+                evidence.record("smtp", true);
               } catch (error) {
+                evidence.record("smtp", false);
                 if (!(error instanceof VerificationMailUnconfirmedError))
                   throw error;
                 app.log.warn("whatsapp_verification_mail_unconfirmed");
@@ -145,12 +178,17 @@ export const whatsAppModule: ApiModule = {
               store,
               {
                 ...conversationOptions,
-                readOwnedTickets: glpi.readOwnedTickets,
+                readOwnedTickets: async (...args) => {
+                  const result = await glpi.readOwnedTickets(...args);
+                  evidence.record("glpi", result.kind !== "unavailable");
+                  return result;
+                },
                 readUserFirstName: glpi.readUserFirstName,
               },
               identity,
             ),
             "whatsapp_conversation_unavailable",
+            observe("inbox"),
           );
           registerWhatsAppDispatchWorker(
             app,
@@ -161,6 +199,7 @@ export const whatsAppModule: ApiModule = {
               createWhatsAppMediaReader(config.phoneNumberId, config.outbound),
             ),
             "whatsapp_ticket_submission_unavailable",
+            observe("tickets"),
           );
           registerWhatsAppDispatchWorker(
             app,
@@ -179,12 +218,14 @@ export const whatsAppModule: ApiModule = {
               glpi.readTicketActivity,
             ),
             "whatsapp_closure_unavailable",
+            observe("closures"),
           );
           if (config.outbound.closureTemplateName)
             registerWhatsAppDispatchWorker(
               app,
               createDirectoryClosureWorker(store, config.phoneNumberId, glpi),
               "whatsapp_directory_closure_unavailable",
+              observe("directory"),
             );
         }
         if (config.outbound) {
@@ -192,15 +233,24 @@ export const whatsAppModule: ApiModule = {
             config.phoneNumberId,
             config.outbound,
           );
-          registerWhatsAppDispatchWorker(app, (signal) =>
-            dispatchNextWhatsAppReply(
-              store,
-              config.phoneNumberId,
-              send,
-              signal,
-              undefined,
-              glpi?.authorizeClosurePhone,
-            ),
+          registerWhatsAppDispatchWorker(
+            app,
+            (signal) =>
+              dispatchNextWhatsAppReply(
+                store,
+                config.phoneNumberId,
+                async (...args) => {
+                  const result = await send(...args);
+                  if (result.kind === "accepted")
+                    evidence.record("whatsapp", true);
+                  return result;
+                },
+                signal,
+                undefined,
+                glpi?.authorizeClosurePhone,
+              ),
+            undefined,
+            observe("dispatch"),
           );
         }
       },

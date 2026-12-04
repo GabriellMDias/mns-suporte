@@ -125,6 +125,26 @@
       "Meaning": "Verified GLPI requester bound to a claimed ticket consultation. Cleared when the event completes.",
       "Null meaning": "The event has no pending ticket consultation.",
       "Unit": "—"
+    },
+    {
+      "Column": "support_session_id",
+      "PostgreSQL type": "uuid",
+      "Nullable": "yes",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Operational support session associated with the routed input.",
+      "Null meaning": "The input has not been linked to an instrumented support session.",
+      "Unit": "—"
+    },
+    {
+      "Column": "support_step",
+      "PostgreSQL type": "text",
+      "Nullable": "yes",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Allowlisted conversation stage reached by the input.",
+      "Null meaning": "The input is not instrumented.",
+      "Unit": "—"
     }
   ],
   "constraints": [
@@ -152,6 +172,16 @@
       "Object": "whatsapp_inbound_messages_conversation_idx",
       "Physical definition": "CREATE INDEX whatsapp_inbound_messages_conversation_idx ON public.whatsapp_inbound_messages USING btree (business_phone_id, conversation_processed_at, received_at, occurred_at, message_id)",
       "Purpose": "Supports finding the earliest unprocessed message for one business number."
+    },
+    {
+      "Object": "whatsapp_inbound_messages_received_idx",
+      "Physical definition": "CREATE INDEX whatsapp_inbound_messages_received_idx ON public.whatsapp_inbound_messages USING btree (business_phone_id, received_at)",
+      "Purpose": "Supports period metrics for a business number."
+    },
+    {
+      "Object": "whatsapp_inbound_messages_session_idx",
+      "Physical definition": "CREATE INDEX whatsapp_inbound_messages_session_idx ON public.whatsapp_inbound_messages USING btree (support_session_id, received_at)",
+      "Purpose": "Supports retained transcript pagination."
     }
   ]
 }

@@ -9,6 +9,7 @@ export function registerWhatsAppDispatchWorker(
     | "whatsapp_closure_unavailable"
     | "whatsapp_directory_closure_unavailable"
     | "whatsapp_ticket_submission_unavailable" = "whatsapp_dispatch_unavailable",
+  observe?: (ok: boolean) => void,
 ): void {
   const controller = new AbortController();
   let timer: NodeJS.Timeout | undefined;
@@ -20,10 +21,12 @@ export function registerWhatsAppDispatchWorker(
     timer = setTimeout(() => {
       inFlight = dispatch(controller.signal).then(
         (processed) => {
+          observe?.(true);
           failureReported = false;
           schedule(processed ? 25 : 1000);
         },
         () => {
+          observe?.(false);
           if (!failureReported && !controller.signal.aborted)
             app.log.warn(failureEvent);
           failureReported = true;

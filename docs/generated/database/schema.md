@@ -4,6 +4,150 @@
 
 [Schema documentation policy](../../database/schema-documentation.md) · [Database principles](../../database/principles.md)
 
+## whatsapp_admin_sessions
+
+Opaque browser authentication sessions stored as keyed digests.
+
+Owner: WhatsApp web operations. Classification: RESTRICTED.
+
+Lifecycle: Revoked on logout; expires after eight hours and is pruned by database maintenance.
+
+| Column | PostgreSQL type | Nullable | Default | Classification | Meaning | Null meaning | Unit |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `token_digest` | `text` | no | — | RESTRICTED | Keyed digest of a random session token, bound to current credentials. | — | — |
+| `expires_at` | `timestamp(3) with time zone` | no | — | INTERNAL | Absolute expiration for the browser session. | — | — |
+
+### Constraints and indexes
+
+| Object | Physical definition | Purpose |
+| --- | --- | --- |
+| `whatsapp_admin_sessions_pkey` | `PRIMARY KEY (token_digest)` | Keeps session digests unique. |
+| `whatsapp_admin_sessions_expiry_idx` | `CREATE INDEX whatsapp_admin_sessions_expiry_idx ON public.whatsapp_admin_sessions USING btree (expires_at)` | Supports bounded expiration pruning. |
+
+## whatsapp_admin_throttle
+
+Shared fixed login-attempt budget for the single account.
+
+Owner: WhatsApp web operations. Classification: INTERNAL.
+
+Lifecycle: The singleton row rolls forward when the one-minute window elapses.
+
+| Column | PostgreSQL type | Nullable | Default | Classification | Meaning | Null meaning | Unit |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `id` | `integer` | no | — | INTERNAL | Singleton key. | — | — |
+| `started_at` | `timestamp(3) with time zone` | no | — | INTERNAL | Start of the active attempt window. | — | — |
+| `attempts` | `integer` | no | — | INTERNAL | Number of attempts admitted in the current window. | — | — |
+
+### Constraints and indexes
+
+| Object | Physical definition | Purpose |
+| --- | --- | --- |
+| `admin_singleton_id` | `CHECK ((id = 1))` | Restricts the table to the first singleton key. |
+| `admin_throttle_attempts` | `CHECK (((attempts >= 1) AND (attempts <= 12)))` | Bounds the account-wide attempt count. |
+| `whatsapp_admin_throttle_pkey` | `PRIMARY KEY (id)` | Keeps one record per singleton key. |
+
+## whatsapp_support_sessions
+
+Operational support periods correlated to an internal WhatsApp scope.
+
+Owner: WhatsApp web operations. Classification: RESTRICTED.
+
+Lifecycle: Begins on the first handled input or after thirty minutes idle. Pruned after thirty days without activity.
+
+| Column | PostgreSQL type | Nullable | Default | Classification | Meaning | Null meaning | Unit |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `id` | `uuid` | no | — | INTERNAL | Opaque application identifier. | — | — |
+| `business_phone_id` | `text` | no | — | INTERNAL | Business number identifier. | — | — |
+| `scope_key` | `text` | no | — | RESTRICTED | Internal identity correlation key. | — | — |
+| `glpi_user_id` | `bigint` | yes | — | RESTRICTED | Directory identity observed during this session. | Identity was not established. | — |
+| `phone_last_four` | `text` | yes | — | RESTRICTED | Masked recipient suffix. | The sender phone was not supplied. | — |
+| `started_at` | `timestamp(3) with time zone` | no | — | INTERNAL | First routed interaction time. | — | — |
+| `last_at` | `timestamp(3) with time zone` | no | — | INTERNAL | Most recent routed interaction time. | — | — |
+| `phase` | `text` | no | — | INTERNAL | Latest safe conversation step. | — | — |
+
+### Constraints and indexes
+
+| Object | Physical definition | Purpose |
+| --- | --- | --- |
+| `whatsapp_support_sessions_pkey` | `PRIMARY KEY (id)` | Keeps unique support-session identifiers. |
+| `whatsapp_support_sessions_recent_idx` | `CREATE INDEX whatsapp_support_sessions_recent_idx ON public.whatsapp_support_sessions USING btree (business_phone_id, last_at, id)` | Supports recent and oldest session listing. |
+| `whatsapp_support_sessions_scope_idx` | `CREATE INDEX whatsapp_support_sessions_scope_idx ON public.whatsapp_support_sessions USING btree (scope_key, last_at)` | Finds recent interaction periods for a known scope. |
+| `whatsapp_support_sessions_started_idx` | `CREATE INDEX whatsapp_support_sessions_started_idx ON public.whatsapp_support_sessions USING btree (business_phone_id, started_at)` | Scopes period metrics to one business number. |
+
+## whatsapp_operational_settings
+
+Singleton configuration of supported operational behaviors.
+
+Owner: WhatsApp web operations. Classification: INTERNAL.
+
+Lifecycle: Kept while the installation uses the configuration. Protected by revision checks.
+
+| Column | PostgreSQL type | Nullable | Default | Classification | Meaning | Null meaning | Unit |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `id` | `integer` | no | — | INTERNAL | Singleton key. | — | — |
+| `support_contact` | `text` | yes | — | INTERNAL | Operator-configured IT contact shown by the supported bot flows. | Use the environment default. | — |
+| `budget` | `numeric(14,6)` | yes | — | INTERNAL | Monthly informational budget in the configured currency. | No budget is configured. | — |
+| `currency` | `text` | no | `'BRL'::text` | INTERNAL | Account currency used for reference estimates and budget. | — | — |
+| `intake_enabled` | `boolean` | no | `true` | INTERNAL | Allows starting new ticket drafts. | — | — |
+| `guidance_enabled` | `boolean` | no | `true` | INTERNAL | Allows offering new static troubleshooting suggestions. | — | — |
+| `revision` | `integer` | no | `0` | INTERNAL | Monotonic settings revision used for optimistic writes. | — | — |
+
+### Constraints and indexes
+
+| Object | Physical definition | Purpose |
+| --- | --- | --- |
+| `admin_budget_positive` | `CHECK ((budget > (0)::numeric))` | Requires a positive amount when configured. |
+| `admin_singleton_id` | `CHECK ((id = 1))` | Restricts the table to the first singleton key. |
+| `whatsapp_operational_settings_pkey` | `PRIMARY KEY (id)` | Keeps one record per singleton key. |
+
+## whatsapp_pricing_rates
+
+Immutable versions of reference tariffs for estimation.
+
+Owner: WhatsApp web operations. Classification: INTERNAL.
+
+Lifecycle: Retains reference rates for reproducibility and future effective periods.
+
+| Column | PostgreSQL type | Nullable | Default | Classification | Meaning | Null meaning | Unit |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `id` | `uuid` | no | — | INTERNAL | Opaque application identifier. | — | — |
+| `market` | `text` | no | — | INTERNAL | Recipient market covered by this unit rate. | — | — |
+| `currency` | `text` | no | — | INTERNAL | Currency of the configured tariff. | — | — |
+| `category` | `text` | no | — | INTERNAL | Meta pricing category covered by the rate. | — | — |
+| `unit_amount` | `numeric(14,6)` | no | — | INTERNAL | Decimal reference amount per demonstrated billable delivery. | — | — |
+| `effective_from` | `timestamp(3) with time zone` | no | — | INTERNAL | Local date boundary at which the tariff starts to apply. | — | — |
+
+### Constraints and indexes
+
+| Object | Physical definition | Purpose |
+| --- | --- | --- |
+| `admin_rate_positive` | `CHECK ((unit_amount > (0)::numeric))` | Requires a positive reference tariff. |
+| `whatsapp_pricing_rates_pkey` | `PRIMARY KEY (id)` | Keeps unique reference identifiers. |
+| `whatsapp_pricing_rates_version_key` | `UNIQUE (market, currency, category, effective_from)` | Allows only one tariff per market, currency, category and starting date. |
+
+## whatsapp_admin_audit
+
+Minimal evidence of changes to operating settings and rate versions.
+
+Owner: WhatsApp web operations. Classification: INTERNAL.
+
+Lifecycle: Bounded maintenance prunes after 180 days.
+
+| Column | PostgreSQL type | Nullable | Default | Classification | Meaning | Null meaning | Unit |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `id` | `uuid` | no | — | INTERNAL | Opaque audit event identifier. | — | — |
+| `action` | `text` | no | — | INTERNAL | Allowlisted administrative action. | — | — |
+| `actor` | `uuid` | no | — | INTERNAL | Stable single-account actor identifier. | — | — |
+| `target` | `text` | no | — | INTERNAL | Settings revision or rate event identifier. | — | — |
+| `occurred_at` | `timestamp(3) with time zone` | no | — | INTERNAL | Server time at which the audit event was written. | — | — |
+
+### Constraints and indexes
+
+| Object | Physical definition | Purpose |
+| --- | --- | --- |
+| `whatsapp_admin_audit_pkey` | `PRIMARY KEY (id)` | Keeps unique audit event identifiers. |
+| `whatsapp_admin_audit_time_idx` | `CREATE INDEX whatsapp_admin_audit_time_idx ON public.whatsapp_admin_audit USING btree (occurred_at)` | Supports bounded retention cleanup. |
+
 ## whatsapp_closure_preferences
 
 Most recent ticket activity notice consent per WhatsApp sender scope and verified GLPI requester.
@@ -184,6 +328,8 @@ Lifecycle: Starts when an employee confirms a draft. Confirmed ticket creation c
 | `closure_consent_id` | `uuid` | yes | — | INTERNAL | Active notice grant recorded when the employee confirmed the draft. | There was no eligible notice grant when this submission was queued. | — |
 | `closure_check_at` | `timestamp(3) with time zone` | yes | — | INTERNAL | Time of the next GLPI activity check or the deadline of its active claim. | The activity watch is unscheduled or retired. | — |
 | `notice_cursor` | `jsonb` | yes | — | INTERNAL | Last notified GLPI status, processed follow-up ID and observed closure time for the ticket activity watch. | The legacy closure watch has no activity baseline yet. | — |
+| `support_session_id` | `uuid` | yes | — | INTERNAL | Support session associated with a confirmed draft. | The draft submission predates instrumented support sessions. | — |
+| `opened_at` | `timestamp(3) with time zone` | yes | — | INTERNAL | Time when the API committed confirmation of GLPI ticket creation. | The confirmation is missing or predates instrumentation. | — |
 
 ### Constraints and indexes
 
@@ -194,6 +340,8 @@ Lifecycle: Starts when an employee confirms a draft. Confirmed ticket creation c
 | `whatsapp_ticket_submissions_progress_check` | `CHECK ((((attachment_count >= 0) AND (attachment_count <= 5)) AND ((next_attachment >= 0) AND (next_attachment <= attachment_count)) AND (attached_count >= 0) AND (uncertain_attachments >= 0) AND ((attached_count + uncertain_attachments) <= next_attachment) AND (attempts >= 0) AND ((state <> 'COMPLETED'::"WhatsAppTicketSubmissionState") OR ((ticket_id IS NOT NULL) AND (next_attachment = attachment_count))) AND ((state <> ALL (ARRAY['FAILED'::"WhatsAppTicketSubmissionState", 'UNCERTAIN'::"WhatsAppTicketSubmissionState"])) OR (ticket_id IS NULL)) AND ((NOT mutating) OR (claim_id IS NOT NULL))))` | Enforces consistent progress, result and claim counts. |
 | `whatsapp_ticket_submissions_closure_idx` | `CREATE INDEX whatsapp_ticket_submissions_closure_idx ON public.whatsapp_ticket_submissions USING btree (business_phone_id, closure_check_at, draft_id) WHERE (closure_check_at IS NOT NULL)` | Finds due ticket closure checks within one business number. |
 | `whatsapp_ticket_submissions_dispatch_idx` | `CREATE INDEX whatsapp_ticket_submissions_dispatch_idx ON public.whatsapp_ticket_submissions USING btree (business_phone_id, state, available_at, draft_id)` | Finds eligible jobs for one Meta business phone number. |
+| `whatsapp_ticket_submissions_opened_idx` | `CREATE INDEX whatsapp_ticket_submissions_opened_idx ON public.whatsapp_ticket_submissions USING btree (business_phone_id, opened_at)` | Supports period metrics for confirmed ticket creation. |
+| `whatsapp_ticket_submissions_session_idx` | `CREATE INDEX whatsapp_ticket_submissions_session_idx ON public.whatsapp_ticket_submissions USING btree (support_session_id)` | Joins GLPI ticket and attachment status to an instrumented support session. |
 
 ## whatsapp_troubleshooting_feedback
 
@@ -239,6 +387,8 @@ Lifecycle: Created before acknowledging the webhook. Redelivery preserves the or
 | `conversation_claim_id` | `uuid` | yes | — | INTERNAL | Unique fence for the worker currently allowed to finalize the conversation operation. | The event has no deferred work claim. | — |
 | `conversation_claim_until` | `timestamp(3) with time zone` | yes | — | INTERNAL | Time after which another conversation worker may reclaim an unfinished operation. | The event has no active work claim. | — |
 | `conversation_requester_id` | `bigint` | yes | — | RESTRICTED | Verified GLPI requester bound to a claimed ticket consultation. Cleared when the event completes. | The event has no pending ticket consultation. | — |
+| `support_session_id` | `uuid` | yes | — | INTERNAL | Operational support session associated with the routed input. | The input has not been linked to an instrumented support session. | — |
+| `support_step` | `text` | yes | — | INTERNAL | Allowlisted conversation stage reached by the input. | The input is not instrumented. | — |
 
 ### Constraints and indexes
 
@@ -249,6 +399,8 @@ Lifecycle: Created before acknowledging the webhook. Redelivery preserves the or
 | `whatsapp_inbound_messages_requester_claim` | `CHECK (((conversation_requester_id IS NULL) OR ((conversation_requester_id > 0) AND (conversation_claim_id IS NOT NULL))))` | Restricts a stored GLPI requester to a positive ID on a claimed event. |
 | `whatsapp_inbound_messages_sender_required` | `CHECK (((sender_business_id IS NOT NULL) OR (sender_phone IS NOT NULL)))` | Requires at least one sender identifier so a message can be associated with a conversation. |
 | `whatsapp_inbound_messages_conversation_idx` | `CREATE INDEX whatsapp_inbound_messages_conversation_idx ON public.whatsapp_inbound_messages USING btree (business_phone_id, conversation_processed_at, received_at, occurred_at, message_id)` | Supports finding the earliest unprocessed message for one business number. |
+| `whatsapp_inbound_messages_received_idx` | `CREATE INDEX whatsapp_inbound_messages_received_idx ON public.whatsapp_inbound_messages USING btree (business_phone_id, received_at)` | Supports period metrics for a business number. |
+| `whatsapp_inbound_messages_session_idx` | `CREATE INDEX whatsapp_inbound_messages_session_idx ON public.whatsapp_inbound_messages USING btree (support_session_id, received_at)` | Supports retained transcript pagination. |
 
 ## whatsapp_outbound_messages
 
@@ -272,6 +424,9 @@ Lifecycle: Enqueued before dispatch. Retried only after an explicit provider thr
 | `provider_error_code` | `integer` | yes | — | INTERNAL | Integer Graph error code from an explicit rejection or delivery failure. | The current evidence has no provider error code. | — |
 | `delivery_status_at` | `timestamp(3) with time zone` | yes | — | INTERNAL | Provider timestamp of the accepted delivery status update. | No delivery callback has advanced this reply. | UTC instant |
 | `created_at` | `timestamp(3) with time zone` | no | `CURRENT_TIMESTAMP` | INTERNAL | Database timestamp when the reply intent was first enqueued. | — | UTC instant |
+| `support_session_id` | `uuid` | yes | — | INTERNAL | Operational support session associated with this automated reply. | The reply has no instrumented support session. | — |
+| `delivered_at` | `timestamp(3) with time zone` | yes | — | INTERNAL | Earliest observed delivered or read provider timestamp. | No instrumented delivery timestamp exists. | — |
+| `pricing` | `jsonb` | yes | — | INTERNAL | Sanitized PMP attributes from a delivered/read notification. Stores a known market only. | No supported provider classification was observed. | — |
 
 ### Constraints and indexes
 
@@ -279,8 +434,11 @@ Lifecycle: Enqueued before dispatch. Retried only after an explicit provider thr
 | --- | --- | --- |
 | `whatsapp_outbound_messages_attempts_nonnegative` | `CHECK ((attempts >= 0))` | Rejects invalid negative dispatch attempt counts. |
 | `whatsapp_outbound_messages_pkey` | `PRIMARY KEY (id)` | Prevents another reply intent with the same durable identifier. |
+| `whatsapp_outbound_messages_created_idx` | `CREATE INDEX whatsapp_outbound_messages_created_idx ON public.whatsapp_outbound_messages USING btree (business_phone_id, created_at)` | Supports period monitoring by business number. |
+| `whatsapp_outbound_messages_delivered_idx` | `CREATE INDEX whatsapp_outbound_messages_delivered_idx ON public.whatsapp_outbound_messages USING btree (business_phone_id, delivered_at)` | Supports date-scoped billing estimates. |
 | `whatsapp_outbound_messages_dispatch_idx` | `CREATE INDEX whatsapp_outbound_messages_dispatch_idx ON public.whatsapp_outbound_messages USING btree (business_phone_id, state, available_at)` | Supports finding due messages for a configured sender and tracking current states. |
 | `whatsapp_outbound_messages_provider_key` | `CREATE UNIQUE INDEX whatsapp_outbound_messages_provider_key ON public.whatsapp_outbound_messages USING btree (business_phone_id, provider_message_id)` | Correlates delivery by provider message ID within one business phone number and prevents conflicting associations. |
+| `whatsapp_outbound_messages_session_idx` | `CREATE INDEX whatsapp_outbound_messages_session_idx ON public.whatsapp_outbound_messages USING btree (support_session_id, created_at)` | Supports retained transcript pagination. |
 
 ## Database enums
 

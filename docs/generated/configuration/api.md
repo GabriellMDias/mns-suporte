@@ -8,6 +8,11 @@ No values are eligible for client exposure. `ORION_ENV` is always required. The 
 
 | Environment variable | Type | Required | Default | Visibility | Classification | Secret | Purpose |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| `MNS_ADMIN_USERNAME` | account name or email address | no | — | server | INTERNAL | no | Username or email address of the single administrator. |
+| `MNS_ADMIN_PASSWORD_HASH` | scrypt digest | no | — | server | RESTRICTED | yes | Administrator password digest generated from the chosen password. |
+| `MNS_ADMIN_SESSION_SECRET` | 64 lowercase hexadecimal characters | no | — | server | RESTRICTED | yes | Independent HMAC key for administrator session tokens. |
+| `MNS_ADMIN_ORIGIN` | origin URL | no | — | server | INTERNAL | no | Exact browser origin allowed for administrative requests. HTTPS is required in production. |
+| `MNS_ADMIN_GLPI_TICKET_URL` | HTTPS URL | no | — | server | INTERNAL | no | Optional GLPI ticket page URL. The application appends the ticket ID as a query parameter. |
 | `ORION_ENV` | development \| test \| production | yes | — | server | INTERNAL | no | Runtime environment. |
 | `ORION_RELEASE_ID` | artifact identifier, 1..128 ASCII letters/digits/._- | no | `local` | server | INTERNAL | no | Actual artifact revision for correlated logs and traces; local for unversioned development. |
 | `ORION_API_HOST` | nonempty string | no | `127.0.0.1` | server | INTERNAL | no | Listen address; loopback by default. |

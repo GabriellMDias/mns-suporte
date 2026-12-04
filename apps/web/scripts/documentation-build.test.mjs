@@ -232,6 +232,16 @@ test(
           assert.ok(address && typeof address === "object");
           const url = `http://127.0.0.1:${address.port}`;
           const page = await context.newPage();
+          if (!internal) {
+            await page.route("**/api/admin/session", (route) =>
+              route.fulfill({
+                json: {
+                  username: "operator-fixture",
+                  expiresAt: "2099-01-01T00:00:00.000Z",
+                },
+              }),
+            );
+          }
           if (productHelp) {
             await page.goto(`${url}/docs`);
             await page
@@ -258,7 +268,12 @@ test(
             // inspection proves isolation independently of its route response.
             await page.locator("#root").filter({ hasText: /\S/ }).waitFor();
             if (derived)
-              await page.getByText("Not Found", { exact: true }).waitFor();
+              await page
+                .getByRole("heading", {
+                  name: "Página não encontrada",
+                  exact: true,
+                })
+                .waitFor();
             assert.equal(await page.locator(".docs-workspace").count(), 0);
           }
         } finally {
@@ -285,7 +300,7 @@ test(
                 {
                   name: "accidental-product-catalog-import",
                   transform(code, id) {
-                    if (id.replaceAll("\\", "/").endsWith("/src/home.tsx"))
+                    if (id.replaceAll("\\", "/").endsWith("/src/shell.tsx"))
                       return `${injection}\n${code}`;
                   },
                 },

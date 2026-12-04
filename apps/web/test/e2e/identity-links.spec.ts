@@ -6,11 +6,22 @@ test("lets IT review and revoke only one WhatsApp link", async ({ page }) => {
   const second = "dcd073ca-2188-4b80-828a-5e9210830021";
   let revoked: string | undefined;
   let reads = 0;
+  let active = true;
+  await page.route("**/api/admin/session", async (route) => {
+    if (route.request().method() === "DELETE") {
+      active = false;
+      await route.fulfill({ json: { ok: true } });
+      return;
+    }
+    await route.fulfill(
+      active
+        ? { json: { username: "ti", expiresAt: "2099-12-26T12:00:00.000Z" } }
+        : { status: 401, json: {} },
+    );
+  });
   await page.route("**/admin/whatsapp/identity-links**", async (request) => {
     const url = new URL(request.request().url());
-    expect(request.request().headers().authorization).toBe(
-      "Bearer synthetic-operator",
-    );
+    expect(request.request().headers().authorization).toBeUndefined();
     if (request.request().method() === "POST") {
       revoked = url.pathname.split("/").at(-2);
       await request.fulfill({
@@ -36,8 +47,7 @@ test("lets IT review and revoke only one WhatsApp link", async ({ page }) => {
     });
   });
   await page.goto(process.env.ORION_E2E_WEB_URL + "/ti/vinculos");
-  await page.getByLabel("Token de acesso da TI").fill("synthetic-operator");
-  await page.getByRole("button", { name: "Usar token" }).click();
+
   await page.getByLabel("ID do usuário no GLPI").fill("37");
   await page.getByRole("button", { name: "Consultar" }).click();
   await expect(page.getByRole("row", { name: /Final 0100/ })).toContainText(
@@ -57,7 +67,11 @@ test("lets IT review and revoke only one WhatsApp link", async ({ page }) => {
   );
   expect(revoked).toBe(first);
   expect(reads).toBe(2);
-  await page.getByRole("button", { name: "Encerrar acesso" }).click();
+  await page.getByRole("button", { name: "Opções da conta" }).click();
+  await page.getByRole("button", { name: "Sair", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Acesso administrativo" }),
+  ).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
   await expectNoStoredUserData(page);
 });

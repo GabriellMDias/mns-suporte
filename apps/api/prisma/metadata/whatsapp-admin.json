@@ -1,0 +1,209 @@
+{
+  "tables": {
+    "whatsapp_admin_sessions": {
+      "owner": "WhatsApp web operations",
+      "classification": "RESTRICTED",
+      "description": "Opaque browser authentication sessions stored as keyed digests.",
+      "lifecycle": "Revoked on logout; expires after eight hours and is pruned by database maintenance.",
+      "columns": {
+        "token_digest": {
+          "description": "Keyed digest of a random session token, bound to current credentials.",
+          "classification": "RESTRICTED"
+        },
+        "expires_at": {
+          "description": "Absolute expiration for the browser session.",
+          "classification": "INTERNAL"
+        }
+      },
+      "objects": {
+        "whatsapp_admin_sessions_pkey": "Keeps session digests unique.",
+        "whatsapp_admin_sessions_expiry_idx": "Supports bounded expiration pruning."
+      }
+    },
+    "whatsapp_admin_throttle": {
+      "owner": "WhatsApp web operations",
+      "classification": "INTERNAL",
+      "description": "Shared fixed login-attempt budget for the single account.",
+      "lifecycle": "The singleton row rolls forward when the one-minute window elapses.",
+      "columns": {
+        "id": {
+          "description": "Singleton key.",
+          "classification": "INTERNAL"
+        },
+        "started_at": {
+          "description": "Start of the active attempt window.",
+          "classification": "INTERNAL"
+        },
+        "attempts": {
+          "description": "Number of attempts admitted in the current window.",
+          "classification": "INTERNAL"
+        }
+      },
+      "objects": {
+        "whatsapp_admin_throttle_pkey": "Keeps one record per singleton key.",
+        "admin_singleton_id": "Restricts the table to the first singleton key.",
+        "admin_throttle_attempts": "Bounds the account-wide attempt count."
+      }
+    },
+    "whatsapp_support_sessions": {
+      "owner": "WhatsApp web operations",
+      "classification": "RESTRICTED",
+      "description": "Operational support periods correlated to an internal WhatsApp scope.",
+      "lifecycle": "Begins on the first handled input or after thirty minutes idle. Pruned after thirty days without activity.",
+      "columns": {
+        "id": {
+          "description": "Opaque application identifier.",
+          "classification": "INTERNAL"
+        },
+        "business_phone_id": {
+          "description": "Business number identifier.",
+          "classification": "INTERNAL"
+        },
+        "scope_key": {
+          "description": "Internal identity correlation key.",
+          "classification": "RESTRICTED"
+        },
+        "glpi_user_id": {
+          "description": "Directory identity observed during this session.",
+          "classification": "RESTRICTED",
+          "nullMeaning": "Identity was not established."
+        },
+        "phone_last_four": {
+          "description": "Masked recipient suffix.",
+          "classification": "RESTRICTED",
+          "nullMeaning": "The sender phone was not supplied."
+        },
+        "started_at": {
+          "description": "First routed interaction time.",
+          "classification": "INTERNAL"
+        },
+        "last_at": {
+          "description": "Most recent routed interaction time.",
+          "classification": "INTERNAL"
+        },
+        "phase": {
+          "description": "Latest safe conversation step.",
+          "classification": "INTERNAL"
+        }
+      },
+      "objects": {
+        "whatsapp_support_sessions_pkey": "Keeps unique support-session identifiers.",
+        "whatsapp_support_sessions_started_idx": "Scopes period metrics to one business number.",
+        "whatsapp_support_sessions_recent_idx": "Supports recent and oldest session listing.",
+        "whatsapp_support_sessions_scope_idx": "Finds recent interaction periods for a known scope."
+      }
+    },
+    "whatsapp_operational_settings": {
+      "owner": "WhatsApp web operations",
+      "classification": "INTERNAL",
+      "description": "Singleton configuration of supported operational behaviors.",
+      "lifecycle": "Kept while the installation uses the configuration. Protected by revision checks.",
+      "columns": {
+        "id": {
+          "description": "Singleton key.",
+          "classification": "INTERNAL"
+        },
+        "support_contact": {
+          "description": "Operator-configured IT contact shown by the supported bot flows.",
+          "classification": "INTERNAL",
+          "nullMeaning": "Use the environment default."
+        },
+        "budget": {
+          "description": "Monthly informational budget in the configured currency.",
+          "classification": "INTERNAL",
+          "nullMeaning": "No budget is configured."
+        },
+        "currency": {
+          "description": "Account currency used for reference estimates and budget.",
+          "classification": "INTERNAL"
+        },
+        "intake_enabled": {
+          "description": "Allows starting new ticket drafts.",
+          "classification": "INTERNAL"
+        },
+        "guidance_enabled": {
+          "description": "Allows offering new static troubleshooting suggestions.",
+          "classification": "INTERNAL"
+        },
+        "revision": {
+          "description": "Monotonic settings revision used for optimistic writes.",
+          "classification": "INTERNAL"
+        }
+      },
+      "objects": {
+        "whatsapp_operational_settings_pkey": "Keeps one record per singleton key.",
+        "admin_singleton_id": "Restricts the table to the first singleton key.",
+        "admin_budget_positive": "Requires a positive amount when configured."
+      }
+    },
+    "whatsapp_pricing_rates": {
+      "owner": "WhatsApp web operations",
+      "classification": "INTERNAL",
+      "description": "Immutable versions of reference tariffs for estimation.",
+      "lifecycle": "Retains reference rates for reproducibility and future effective periods.",
+      "columns": {
+        "id": {
+          "description": "Opaque application identifier.",
+          "classification": "INTERNAL"
+        },
+        "market": {
+          "description": "Recipient market covered by this unit rate.",
+          "classification": "INTERNAL"
+        },
+        "currency": {
+          "description": "Currency of the configured tariff.",
+          "classification": "INTERNAL"
+        },
+        "category": {
+          "description": "Meta pricing category covered by the rate.",
+          "classification": "INTERNAL"
+        },
+        "unit_amount": {
+          "description": "Decimal reference amount per demonstrated billable delivery.",
+          "classification": "INTERNAL"
+        },
+        "effective_from": {
+          "description": "Local date boundary at which the tariff starts to apply.",
+          "classification": "INTERNAL"
+        }
+      },
+      "objects": {
+        "whatsapp_pricing_rates_pkey": "Keeps unique reference identifiers.",
+        "whatsapp_pricing_rates_version_key": "Allows only one tariff per market, currency, category and starting date.",
+        "admin_rate_positive": "Requires a positive reference tariff."
+      }
+    },
+    "whatsapp_admin_audit": {
+      "owner": "WhatsApp web operations",
+      "classification": "INTERNAL",
+      "description": "Minimal evidence of changes to operating settings and rate versions.",
+      "lifecycle": "Bounded maintenance prunes after 180 days.",
+      "columns": {
+        "id": {
+          "description": "Opaque audit event identifier.",
+          "classification": "INTERNAL"
+        },
+        "action": {
+          "description": "Allowlisted administrative action.",
+          "classification": "INTERNAL"
+        },
+        "actor": {
+          "description": "Stable single-account actor identifier.",
+          "classification": "INTERNAL"
+        },
+        "target": {
+          "description": "Settings revision or rate event identifier.",
+          "classification": "INTERNAL"
+        },
+        "occurred_at": {
+          "description": "Server time at which the audit event was written.",
+          "classification": "INTERNAL"
+        }
+      },
+      "objects": {
+        "whatsapp_admin_audit_pkey": "Keeps unique audit event identifiers.",
+        "whatsapp_admin_audit_time_idx": "Supports bounded retention cleanup."
+      }
+    }
+  }
+}

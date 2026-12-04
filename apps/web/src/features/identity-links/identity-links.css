@@ -19,19 +19,19 @@
 .identity-table-wrap th,
 .identity-table-wrap td {
   padding: 0.7rem 0.55rem;
-  border-bottom: 1px solid var(--ui-color-border, #d7e0e7);
+  border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
 .identity-reference {
   display: block;
   margin-top: 0.2rem;
   font-weight: 400;
-  color: var(--ui-color-muted, #536879);
+  color: var(--muted);
   font-size: 0.82rem;
 }
 .identity-revoke {
   margin-top: 1rem;
   padding: 0.8rem 1rem;
-  border: 1px solid var(--ui-color-border, #d7e0e7);
+  border: 1px solid var(--border);
   border-radius: 7px;
 }

@@ -2,54 +2,32 @@ import {
   createRootRoute,
   createRoute,
   lazyRouteComponent,
-  Link,
-  Outlet,
-  useRouterState,
 } from "@tanstack/react-router";
-import brandMark from "./assets/brand-mark.svg";
-import { HomePage } from "./home.js";
-import { useModuleNavigation } from "./module-navigation.js";
+import { AdminShell } from "./features/admin/shell.js";
 
-function Shell() {
-  const navigation = useModuleNavigation();
-  const isDocumentation = useRouterState({
-    select: (state) =>
-      __ORION_INTERNAL_DOCS__ &&
-      (state.location.pathname === "/docs" ||
-        state.location.pathname.startsWith("/docs/")),
-  });
-  // The engineering portal owns its layout; application UI stays repository-owned.
-  if (__ORION_INTERNAL_DOCS__ && isDocumentation) return <Outlet />;
-  return (
-    <div className="app-shell">
-      <header className="site-header">
-        <div className="site-header-inner">
-          <Link to="/" className="brand">
-            <img src={brandMark} alt="" width="32" height="32" />
-            {__PROJECT_NAME__}
-          </Link>
-          <nav aria-label="Application" className="header-nav">
-            {navigation.map((Item, index) => (
-              <Item key={index} />
-            ))}
-            {__ORION_INTERNAL_DOCS__ && <Link to="/docs">Documentation</Link>}
-          </nav>
-        </div>
-      </header>
-      <main className="main-content">
-        <Outlet />
-      </main>
+export const rootRoute = createRootRoute({
+  component: AdminShell,
+  notFoundComponent: () => (
+    <div role="status">
+      <h1>Página não encontrada</h1>
     </div>
-  );
-}
-
-export const rootRoute = createRootRoute({ component: Shell });
-
-const homeRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/",
-  component: HomePage,
+  ),
+  errorComponent: () => (
+    <main className="mns-login">
+      <p role="alert">
+        Não foi possível carregar a página. Atualize o navegador e tente
+        novamente.
+      </p>
+    </main>
+  ),
 });
+
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/entrar",
+  component: () => null,
+});
+
 const documentationSearch = (
   search: Record<string, unknown>,
 ): { q?: string; scope?: string; group?: string; page?: number } => ({
@@ -84,4 +62,4 @@ function createDocumentationRoutes() {
 const documentationRoutes: ReadonlyArray<
   ReturnType<typeof createDocumentationRoutes>[number]
 > = __ORION_INTERNAL_DOCS__ ? createDocumentationRoutes() : [];
-export const coreRoutes = [homeRoute, ...documentationRoutes] as const;
+export const coreRoutes = [loginRoute, ...documentationRoutes] as const;

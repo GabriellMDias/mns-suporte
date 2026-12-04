@@ -1,3 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="#127362">
-  <path fill-rule="evenodd" d="M36 16H92Q112 16 112 36V92Q112 112 92 112H36Q16 112 16 92V36Q16 16 36 16ZM64 40A24 24 0 1 0 64 88A24 24 0 1 0 64 40Z" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="15" fill="#2B3E84"/>
+  <path d="M19 32v-3a13 13 0 0 1 26 0v7m-26-4h4v12h-4a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4zm26 0h-4v12h4a4 4 0 0 0 4-4v-4a4 4 0 0 0-4-4zm0 12a8 8 0 0 1-8 6h-3" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M29 47h7v6h-7z" fill="#EC1C24"/>
 </svg>

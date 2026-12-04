@@ -62,6 +62,16 @@
           "description": "Verified GLPI requester bound to a claimed ticket consultation. Cleared when the event completes.",
           "classification": "RESTRICTED",
           "nullMeaning": "The event has no pending ticket consultation."
+        },
+        "support_session_id": {
+          "description": "Operational support session associated with the routed input.",
+          "classification": "INTERNAL",
+          "nullMeaning": "The input has not been linked to an instrumented support session."
+        },
+        "support_step": {
+          "description": "Allowlisted conversation stage reached by the input.",
+          "classification": "INTERNAL",
+          "nullMeaning": "The input is not instrumented."
         }
       },
       "objects": {
@@ -69,7 +79,9 @@
         "whatsapp_inbound_messages_sender_required": "Requires at least one sender identifier so a message can be associated with a conversation.",
         "whatsapp_inbound_messages_conversation_claim": "Requires a complete claim only on an outstanding operation and keeps completed events unlocked.",
         "whatsapp_inbound_messages_requester_claim": "Restricts a stored GLPI requester to a positive ID on a claimed event.",
-        "whatsapp_inbound_messages_conversation_idx": "Supports finding the earliest unprocessed message for one business number."
+        "whatsapp_inbound_messages_conversation_idx": "Supports finding the earliest unprocessed message for one business number.",
+        "whatsapp_inbound_messages_session_idx": "Supports retained transcript pagination.",
+        "whatsapp_inbound_messages_received_idx": "Supports period metrics for a business number."
       }
     },
     "whatsapp_outbound_messages": {
@@ -135,13 +147,31 @@
           "description": "Database timestamp when the reply intent was first enqueued.",
           "classification": "INTERNAL",
           "unit": "UTC instant"
+        },
+        "support_session_id": {
+          "description": "Operational support session associated with this automated reply.",
+          "classification": "INTERNAL",
+          "nullMeaning": "The reply has no instrumented support session."
+        },
+        "delivered_at": {
+          "description": "Earliest observed delivered or read provider timestamp.",
+          "classification": "INTERNAL",
+          "nullMeaning": "No instrumented delivery timestamp exists."
+        },
+        "pricing": {
+          "description": "Sanitized PMP attributes from a delivered/read notification. Stores a known market only.",
+          "classification": "INTERNAL",
+          "nullMeaning": "No supported provider classification was observed."
         }
       },
       "objects": {
         "whatsapp_outbound_messages_pkey": "Prevents another reply intent with the same durable identifier.",
         "whatsapp_outbound_messages_attempts_nonnegative": "Rejects invalid negative dispatch attempt counts.",
         "whatsapp_outbound_messages_provider_key": "Correlates delivery by provider message ID within one business phone number and prevents conflicting associations.",
-        "whatsapp_outbound_messages_dispatch_idx": "Supports finding due messages for a configured sender and tracking current states."
+        "whatsapp_outbound_messages_dispatch_idx": "Supports finding due messages for a configured sender and tracking current states.",
+        "whatsapp_outbound_messages_session_idx": "Supports retained transcript pagination.",
+        "whatsapp_outbound_messages_created_idx": "Supports period monitoring by business number.",
+        "whatsapp_outbound_messages_delivered_idx": "Supports date-scoped billing estimates."
       }
     }
   },

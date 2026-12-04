@@ -16,3 +16,5 @@
 | `WHATSAPP_WEBHOOK_TOO_LARGE` | 413 | validation | no | The webhook payload is too large. |
 | `WHATSAPP_WEBHOOK_UNSUPPORTED_MEDIA_TYPE` | 415 | validation | no | The webhook must use JSON. |
 | `WHATSAPP_IDENTITY_ADMIN_FORBIDDEN` | 403 | authorization | no | You do not have permission to manage WhatsApp identity links. |
+| `ADMIN_ORIGIN_FORBIDDEN` | 403 | authorization | no | The administrative request origin is not allowed. |
+| `ADMIN_CONFLICT` | 409 | conflict | no | The data changed or this version already exists. |

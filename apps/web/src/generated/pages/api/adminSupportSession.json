@@ -1,0 +1,1036 @@
+{
+  "kind": "api",
+  "operationId": "adminSupportSession",
+  "summary": "",
+  "description": "Read retained support details.",
+  "security": [{ "adminSession": [] }],
+  "components": {
+    "securitySchemes": {
+      "adminSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-mns-admin"
+      }
+    }
+  },
+  "method": "GET",
+  "path": "/admin/support-sessions/{id}",
+  "tags": ["WhatsApp webhook"],
+  "authentication": "adminSession (apiKey)",
+  "parameters": [
+    {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+      },
+      "type": "string (pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$)",
+      "description": ""
+    },
+    {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": { "type": "integer", "minimum": 1, "maximum": 500 },
+      "type": "integer (minimum 1, maximum 500)",
+      "description": ""
+    }
+  ],
+  "request": null,
+  "responses": [
+    {
+      "status": "200",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["session", "messages", "draft", "submissions"],
+            "properties": {
+              "session": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "userId",
+                  "phone",
+                  "startedAt",
+                  "lastAt",
+                  "phase",
+                  "active",
+                  "ticketId",
+                  "hasIssue"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                  },
+                  "userId": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "phone": {
+                    "anyOf": [{ "type": "string" }, { "type": "null" }]
+                  },
+                  "startedAt": { "type": "string", "format": "date-time" },
+                  "lastAt": { "type": "string", "format": "date-time" },
+                  "phase": { "type": "string" },
+                  "active": { "type": "boolean" },
+                  "ticketId": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "hasIssue": { "type": "boolean" }
+                }
+              },
+              "messages": {
+                "type": "object",
+                "required": ["items", "next"],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "at",
+                        "direction",
+                        "type",
+                        "body",
+                        "state",
+                        "step"
+                      ],
+                      "properties": {
+                        "id": { "type": "string" },
+                        "at": { "type": "string", "format": "date-time" },
+                        "direction": {
+                          "anyOf": [
+                            { "type": "string", "const": "inbound" },
+                            { "type": "string", "const": "outbound" }
+                          ]
+                        },
+                        "type": { "type": "string" },
+                        "body": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }]
+                        },
+                        "state": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                { "type": "string", "const": "PENDING" },
+                                { "type": "string", "const": "SENDING" },
+                                { "type": "string", "const": "ACCEPTED" },
+                                { "type": "string", "const": "SENT" },
+                                { "type": "string", "const": "DELIVERED" },
+                                { "type": "string", "const": "READ" },
+                                { "type": "string", "const": "FAILED" },
+                                { "type": "string", "const": "UNCERTAIN" },
+                                { "type": "string", "const": "EXPIRED" }
+                              ]
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "step": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }]
+                        }
+                      }
+                    }
+                  },
+                  "next": { "type": "boolean" }
+                }
+              },
+              "draft": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "title",
+                      "description",
+                      "step",
+                      "feedback",
+                      "attachments"
+                    ],
+                    "properties": {
+                      "title": {
+                        "anyOf": [{ "type": "string" }, { "type": "null" }]
+                      },
+                      "description": {
+                        "anyOf": [{ "type": "string" }, { "type": "null" }]
+                      },
+                      "step": { "type": "string" },
+                      "feedback": {
+                        "anyOf": [{ "type": "string" }, { "type": "null" }]
+                      },
+                      "attachments": { "type": "integer", "minimum": 0 }
+                    }
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "submissions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "userId",
+                    "ticketId",
+                    "ticketUrl",
+                    "state",
+                    "attachments",
+                    "attached",
+                    "uncertainAttachments",
+                    "updatedAt",
+                    "sessionId"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                    },
+                    "userId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "ticketId": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "ticketUrl": {
+                      "anyOf": [{ "type": "string" }, { "type": "null" }]
+                    },
+                    "state": {
+                      "anyOf": [
+                        { "type": "string", "const": "PENDING" },
+                        { "type": "string", "const": "COMPLETED" },
+                        { "type": "string", "const": "FAILED" },
+                        { "type": "string", "const": "UNCERTAIN" }
+                      ]
+                    },
+                    "attachments": { "type": "integer", "minimum": 0 },
+                    "attached": { "type": "integer", "minimum": 0 },
+                    "uncertainAttachments": { "type": "integer", "minimum": 0 },
+                    "updatedAt": { "type": "string", "format": "date-time" },
+                    "sessionId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["session", "messages", "draft", "submissions"],
+        "properties": {
+          "session": {
+            "type": "object",
+            "required": [
+              "id",
+              "userId",
+              "phone",
+              "startedAt",
+              "lastAt",
+              "phase",
+              "active",
+              "ticketId",
+              "hasIssue"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              },
+              "userId": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "phone": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+              "startedAt": { "type": "string", "format": "date-time" },
+              "lastAt": { "type": "string", "format": "date-time" },
+              "phase": { "type": "string" },
+              "active": { "type": "boolean" },
+              "ticketId": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "hasIssue": { "type": "boolean" }
+            }
+          },
+          "messages": {
+            "type": "object",
+            "required": ["items", "next"],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "at",
+                    "direction",
+                    "type",
+                    "body",
+                    "state",
+                    "step"
+                  ],
+                  "properties": {
+                    "id": { "type": "string" },
+                    "at": { "type": "string", "format": "date-time" },
+                    "direction": {
+                      "anyOf": [
+                        { "type": "string", "const": "inbound" },
+                        { "type": "string", "const": "outbound" }
+                      ]
+                    },
+                    "type": { "type": "string" },
+                    "body": {
+                      "anyOf": [{ "type": "string" }, { "type": "null" }]
+                    },
+                    "state": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            { "type": "string", "const": "PENDING" },
+                            { "type": "string", "const": "SENDING" },
+                            { "type": "string", "const": "ACCEPTED" },
+                            { "type": "string", "const": "SENT" },
+                            { "type": "string", "const": "DELIVERED" },
+                            { "type": "string", "const": "READ" },
+                            { "type": "string", "const": "FAILED" },
+                            { "type": "string", "const": "UNCERTAIN" },
+                            { "type": "string", "const": "EXPIRED" }
+                          ]
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "step": {
+                      "anyOf": [{ "type": "string" }, { "type": "null" }]
+                    }
+                  }
+                }
+              },
+              "next": { "type": "boolean" }
+            }
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "title",
+                  "description",
+                  "step",
+                  "feedback",
+                  "attachments"
+                ],
+                "properties": {
+                  "title": {
+                    "anyOf": [{ "type": "string" }, { "type": "null" }]
+                  },
+                  "description": {
+                    "anyOf": [{ "type": "string" }, { "type": "null" }]
+                  },
+                  "step": { "type": "string" },
+                  "feedback": {
+                    "anyOf": [{ "type": "string" }, { "type": "null" }]
+                  },
+                  "attachments": { "type": "integer", "minimum": 0 }
+                }
+              },
+              { "type": "null" }
+            ]
+          },
+          "submissions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "userId",
+                "ticketId",
+                "ticketUrl",
+                "state",
+                "attachments",
+                "attached",
+                "uncertainAttachments",
+                "updatedAt",
+                "sessionId"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "userId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "ticketId": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "ticketUrl": {
+                  "anyOf": [{ "type": "string" }, { "type": "null" }]
+                },
+                "state": {
+                  "anyOf": [
+                    { "type": "string", "const": "PENDING" },
+                    { "type": "string", "const": "COMPLETED" },
+                    { "type": "string", "const": "FAILED" },
+                    { "type": "string", "const": "UNCERTAIN" }
+                  ]
+                },
+                "attachments": { "type": "integer", "minimum": 0 },
+                "attached": { "type": "integer", "minimum": 0 },
+                "uncertainAttachments": { "type": "integer", "minimum": 0 },
+                "updatedAt": { "type": "string", "format": "date-time" },
+                "sessionId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                    },
+                    { "type": "null" }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "fields": [
+        { "name": "session", "type": "object", "required": true },
+        {
+          "name": "session.id",
+          "type": "string (pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$)",
+          "required": true
+        },
+        {
+          "name": "session.userId",
+          "type": "integer (minimum 1, maximum 9007199254740991) | null",
+          "required": true
+        },
+        { "name": "session.phone", "type": "string | null", "required": true },
+        {
+          "name": "session.startedAt",
+          "type": "string (date-time)",
+          "required": true
+        },
+        {
+          "name": "session.lastAt",
+          "type": "string (date-time)",
+          "required": true
+        },
+        { "name": "session.phase", "type": "string", "required": true },
+        { "name": "session.active", "type": "boolean", "required": true },
+        {
+          "name": "session.ticketId",
+          "type": "integer (minimum 1, maximum 9007199254740991) | null",
+          "required": true
+        },
+        { "name": "session.hasIssue", "type": "boolean", "required": true },
+        { "name": "messages", "type": "object", "required": true },
+        {
+          "name": "messages.items",
+          "type": "array of object",
+          "required": true
+        },
+        { "name": "messages.items[].id", "type": "string", "required": true },
+        {
+          "name": "messages.items[].at",
+          "type": "string (date-time)",
+          "required": true
+        },
+        {
+          "name": "messages.items[].direction",
+          "type": "\"inbound\" | \"outbound\"",
+          "required": true
+        },
+        { "name": "messages.items[].type", "type": "string", "required": true },
+        {
+          "name": "messages.items[].body",
+          "type": "string | null",
+          "required": true
+        },
+        {
+          "name": "messages.items[].state",
+          "type": "\"PENDING\" | \"SENDING\" | \"ACCEPTED\" | \"SENT\" | \"DELIVERED\" | \"READ\" | \"FAILED\" | \"UNCERTAIN\" | \"EXPIRED\" | null",
+          "required": true
+        },
+        {
+          "name": "messages.items[].step",
+          "type": "string | null",
+          "required": true
+        },
+        { "name": "messages.next", "type": "boolean", "required": true },
+        { "name": "draft", "type": "object | null", "required": true },
+        { "name": "submissions", "type": "array of object", "required": true },
+        {
+          "name": "submissions[].id",
+          "type": "string (pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$)",
+          "required": true
+        },
+        {
+          "name": "submissions[].userId",
+          "type": "integer (minimum 1, maximum 9007199254740991)",
+          "required": true
+        },
+        {
+          "name": "submissions[].ticketId",
+          "type": "integer (minimum 1, maximum 9007199254740991) | null",
+          "required": true
+        },
+        {
+          "name": "submissions[].ticketUrl",
+          "type": "string | null",
+          "required": true
+        },
+        {
+          "name": "submissions[].state",
+          "type": "\"PENDING\" | \"COMPLETED\" | \"FAILED\" | \"UNCERTAIN\"",
+          "required": true
+        },
+        {
+          "name": "submissions[].attachments",
+          "type": "integer (minimum 0)",
+          "required": true
+        },
+        {
+          "name": "submissions[].attached",
+          "type": "integer (minimum 0)",
+          "required": true
+        },
+        {
+          "name": "submissions[].uncertainAttachments",
+          "type": "integer (minimum 0)",
+          "required": true
+        },
+        {
+          "name": "submissions[].updatedAt",
+          "type": "string (date-time)",
+          "required": true
+        },
+        {
+          "name": "submissions[].sessionId",
+          "type": "string (pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$) | null",
+          "required": true
+        }
+      ]
+    },
+    {
+      "status": "400",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    },
+    {
+      "status": "401",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    },
+    {
+      "status": "403",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    },
+    {
+      "status": "404",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    },
+    {
+      "status": "409",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    },
+    {
+      "status": "429",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    },
+    {
+      "status": "500",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    },
+    {
+      "status": "503",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    }
+  ]
+}

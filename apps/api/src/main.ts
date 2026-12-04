@@ -1,6 +1,7 @@
 import {
   parseServerConfig,
   whatsappConversationFrom,
+  whatsappAdminFrom,
   whatsappWebhookFrom,
 } from "./config.js";
 import { createLogger } from "./logging.js";
@@ -56,6 +57,7 @@ try {
       verifier,
       whatsappWebhook: whatsappWebhookFrom(config),
       whatsappConversation: whatsappConversationFrom(config),
+      whatsappAdmin: whatsappAdminFrom(config),
     },
     config.environment,
   );

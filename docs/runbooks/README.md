@@ -2,6 +2,8 @@
 
 The [V1 deployment and recovery runbook](v1-deployment.md) covers the Compose release, encrypted backups, retention, alert diagnosis and rollback. This directory also contains the [authoring policy](authoring.md), [template](template.md), and [local instructions](AGENTS.md).
 
+The [web console runbook](web-operations.md) covers administrative access, the additive migration, operating definitions, ticket reconciliation, pricing, and validation of the candidate release.
+
 Existing contributor procedures have narrower owners: [local setup](../setup.md), [validation](../validation.md), and [database release/evolution](../database/release-evolution.md). No production environment is selected; authoring guidance does not activate deployment-specific work.
 
 Runbooks describe current repeatable operations, not hypothetical systems or historical incident narratives. A procedure does not grant authority: [production access](../security/production-access.md) and [incident response](../security/incident-response.md) continue to apply.

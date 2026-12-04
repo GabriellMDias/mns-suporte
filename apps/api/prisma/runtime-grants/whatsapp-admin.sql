@@ -1,0 +1,10 @@
+GRANT SELECT, INSERT, DELETE ON TABLE public.whatsapp_admin_sessions TO orion_runtime;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.whatsapp_admin_throttle TO orion_runtime;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.whatsapp_support_sessions TO orion_runtime;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.whatsapp_operational_settings TO orion_runtime;
+GRANT SELECT, INSERT ON TABLE public.whatsapp_pricing_rates TO orion_runtime;
+GRANT INSERT ON TABLE public.whatsapp_admin_audit TO orion_runtime;
+GRANT UPDATE (support_session_id, support_step) ON TABLE public.whatsapp_inbound_messages TO orion_runtime;
+GRANT UPDATE (delivered_at, pricing) ON TABLE public.whatsapp_outbound_messages TO orion_runtime;
+GRANT UPDATE (opened_at) ON TABLE public.whatsapp_ticket_submissions TO orion_runtime;
+GRANT SELECT (draft_id, outcome) ON TABLE public.whatsapp_troubleshooting_feedback TO orion_runtime;

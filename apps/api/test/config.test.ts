@@ -4,6 +4,7 @@ import {
   configReference,
   parseServerConfig,
   serverConfigSchema,
+  whatsappAdminFrom,
 } from "../src/config.js";
 
 describe("API configuration boundary", () => {
@@ -15,6 +16,30 @@ describe("API configuration boundary", () => {
       configReference.length,
     );
   });
+  it("accepts the configured administrator username or email alias", () => {
+    const env = {
+      ORION_ENV: "test",
+      MNS_ADMIN_PASSWORD_HASH:
+        "scrypt:" + "0".repeat(64) + ":" + "1".repeat(128),
+      MNS_ADMIN_SESSION_SECRET: "2".repeat(64),
+      MNS_ADMIN_ORIGIN: "http://127.0.0.1:5173",
+    };
+    const alias =
+      "TI+" + "local".repeat(10) + "@suporte.administrativo.example.test";
+    for (const username of ["ti-local", alias]) {
+      const config = parseServerConfig({
+        ...env,
+        MNS_ADMIN_USERNAME: username,
+      });
+      expect(whatsappAdminFrom(config)?.username).toBe(username);
+    }
+    const invalid = parseServerConfig({
+      ...env,
+      MNS_ADMIN_USERNAME: "ti+local",
+    });
+    expect(whatsappAdminFrom(invalid)).toBeUndefined();
+  });
+
   it("requires an explicit environment before startup", () => {
     expect(() => parseServerConfig({})).toThrow("Invalid API configuration");
   });

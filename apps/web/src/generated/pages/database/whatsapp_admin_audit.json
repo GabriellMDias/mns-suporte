@@ -1,0 +1,72 @@
+{
+  "kind": "database",
+  "name": "whatsapp_admin_audit",
+  "description": "Minimal evidence of changes to operating settings and rate versions.",
+  "owner": "WhatsApp web operations",
+  "classification": "INTERNAL",
+  "lifecycle": "Bounded maintenance prunes after 180 days.",
+  "columns": [
+    {
+      "Column": "id",
+      "PostgreSQL type": "uuid",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Opaque audit event identifier.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "action",
+      "PostgreSQL type": "text",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Allowlisted administrative action.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "actor",
+      "PostgreSQL type": "uuid",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Stable single-account actor identifier.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "target",
+      "PostgreSQL type": "text",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Settings revision or rate event identifier.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "occurred_at",
+      "PostgreSQL type": "timestamp(3) with time zone",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Server time at which the audit event was written.",
+      "Null meaning": "—",
+      "Unit": "—"
+    }
+  ],
+  "constraints": [
+    {
+      "Object": "whatsapp_admin_audit_pkey",
+      "Physical definition": "PRIMARY KEY (id)",
+      "Purpose": "Keeps unique audit event identifiers."
+    },
+    {
+      "Object": "whatsapp_admin_audit_time_idx",
+      "Physical definition": "CREATE INDEX whatsapp_admin_audit_time_idx ON public.whatsapp_admin_audit USING btree (occurred_at)",
+      "Purpose": "Supports bounded retention cleanup."
+    }
+  ]
+}
