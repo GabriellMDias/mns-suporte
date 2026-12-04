@@ -219,6 +219,14 @@ function seed(stack) {
     INSERT INTO whatsapp_conversations (scope_key, state, updated_at) VALUES
         ('synthetic-active-draft', '{"phase":"menu","draft":{"id":"ee1acc37-67dd-4365-8cb0-0708e2de1021","ownerId":37,"step":"review","revision":1,"editing":false,"attachments":[]}}',
          now()-interval '31 days');
+    INSERT INTO whatsapp_admin_sessions (token_digest, expires_at)
+      VALUES ('synthetic-admin-session-expired', now()-interval '1 hour');
+    INSERT INTO whatsapp_admin_audit (id, action, actor, target, occurred_at)
+      VALUES (gen_random_uuid(), 'rehearsal', gen_random_uuid(), 'synthetic-admin-audit-expired',
+        now()-interval '181 days');
+    INSERT INTO whatsapp_support_sessions (id, business_phone_id, scope_key, started_at, last_at, phase)
+      VALUES (gen_random_uuid(), '10101', 'synthetic-support-session-expired',
+        now()-interval '31 days', now()-interval '31 days', 'menu');
   `,
   );
 }
@@ -358,6 +366,9 @@ try {
       preferences: 0,
       submissions: 0,
       conversations: 0,
+      admin_sessions: 1,
+      admin_audit: 1,
+      support_sessions: 1,
     },
   );
   assert.ok(
@@ -370,7 +381,7 @@ try {
   );
   assert.doesNotMatch(
     monitor,
-    /synthetic-operations-scope|15550001001|discarded marker/u,
+    /synthetic-operations-scope|15550001001|discarded marker|synthetic-(?:admin|support)-/u,
   );
   verifyData(source);
   console.log("Retention and sanitized alert verified");
