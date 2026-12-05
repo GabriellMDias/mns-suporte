@@ -44,6 +44,7 @@ model WhatsAppOutboundMessage {
   businessPhoneId   String                @map("business_phone_id")
   payload           Json
   supportSessionId String? @map("support_session_id") @db.Uuid
+  ticketId BigInt? @map("ticket_id")
   deliveredAt DateTime? @map("delivered_at") @db.Timestamptz(3)
   pricing Json?
   state             WhatsAppOutboundState @default(PENDING)

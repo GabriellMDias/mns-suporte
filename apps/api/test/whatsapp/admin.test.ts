@@ -244,6 +244,63 @@ it("protects the console, persists and expires sessions, and classifies delivere
         unknown: 1,
         total: null,
       });
+      const supportSessionId = randomUUID();
+      const scopeKey = "synthetic-multiple-ticket-session";
+      await owner.whatsAppSupportSession.create({
+        data: {
+          id: supportSessionId,
+          businessPhoneId: phone,
+          scopeKey,
+          startedAt: now,
+          lastAt: now,
+          phase: "menu",
+        },
+      });
+      await owner.whatsAppTicketSubmission.createMany({
+        data: [801n, 802n].map((ticketId, index) => ({
+          draftId: randomUUID(),
+          businessPhoneId: phone,
+          scopeKey,
+          requesterId: 40,
+          supportSessionId,
+          ticketId,
+          replyExpiresAt: now,
+          mediaIds: [],
+          attachmentCount: 0,
+          state: "COMPLETED",
+          availableAt: now,
+          updatedAt: now,
+          openedAt: new Date(now.getTime() + index),
+        })),
+      });
+      for (const [index, id] of ids.entries()) {
+        await owner.whatsAppOutboundMessage.update({
+          where: { id },
+          data: {
+            supportSessionId,
+            ticketId: index < 2 ? BigInt(801 + index) : null,
+          },
+        });
+      }
+      const allMessages = await app.inject({
+        url: "/admin/messages?from=" + day + "&to=" + day,
+        headers,
+      });
+      expect(allMessages.statusCode).toBe(200);
+      expect(allMessages.json<{ items: unknown[] }>().items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: ids[0], ticketId: 801 }),
+          expect.objectContaining({ id: ids[1], ticketId: 802 }),
+          expect.objectContaining({ id: ids[2], ticketId: null }),
+        ]),
+      );
+      const filtered = await app.inject({
+        url: "/admin/messages?ticketId=801&from=" + day + "&to=" + day,
+        headers,
+      });
+      expect(filtered.json()).toMatchObject({
+        items: [{ id: ids[0], ticketId: 801 }],
+      });
       for (const url of [
         "/admin/overview",
         "/admin/messages",

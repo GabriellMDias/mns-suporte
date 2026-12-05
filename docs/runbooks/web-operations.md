@@ -35,7 +35,8 @@ uses the existing `VITE_ORION_API_BASE_URL` same-origin path.
    the HTTPS ticket form URL without a query string. Keep existing scoped JWT
    configuration when integrations use it.
 2. Produce and verify an encrypted backup using the current runbook. Use the
-   migration image to apply `20261204000000_whatsapp_web_operations`, runtime
+   migration image to apply `20261204000000_whatsapp_web_operations` and
+   `20261204190000_whatsapp_outbound_ticket_reference`, runtime
    grants and the updated maintenance function. The schema change is additive
    and retains the existing inbox, outbox and support data. Start the candidate
    API and run `pnpm -C apps/web build` for the matching frontend. Serve

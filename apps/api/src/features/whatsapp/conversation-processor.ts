@@ -54,6 +54,7 @@ export type ReplyAddress = {
   expiresAt: Date;
   requiredGlpiUserId?: number;
   supportSessionId?: string;
+  ticketId?: bigint;
 };
 type Claim = {
   kind: "claim";
@@ -235,6 +236,7 @@ export async function applyMove(
       businessPhoneId,
       expiresAt: address.expiresAt,
       supportSessionId: address.supportSessionId,
+      ticketId: address.ticketId,
       payload: {
         recipient: address.recipient,
         content: move.reply,
@@ -452,6 +454,13 @@ export function createConversationProcessor(
           (await verifiedUser(tx, address.scopeKey, now)) !== lookup.requesterId
         )
           return;
+        const queriedTicket =
+          lookup.query.kind === "detail" ? lookup.query.ticketId : undefined;
+        const ticketId =
+          result.kind === "ready" &&
+          result.tickets.some((ticket) => ticket.id === queriedTicket)
+            ? queriedTicket
+            : undefined;
         await enqueueWhatsAppReply(tx, {
           id: randomUUID(),
           businessPhoneId,
@@ -462,6 +471,7 @@ export function createConversationProcessor(
             ),
           ),
           supportSessionId: address.supportSessionId,
+          ticketId: ticketId === undefined ? undefined : BigInt(ticketId),
           payload: {
             recipient: address.recipient,
             content: ticketQueryReply(lookup.query, result),

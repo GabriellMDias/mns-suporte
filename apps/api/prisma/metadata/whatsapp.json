@@ -153,6 +153,11 @@
           "classification": "INTERNAL",
           "nullMeaning": "The reply has no instrumented support session."
         },
+        "ticket_id": {
+          "description": "Exact GLPI ticket associated with this specific reply intent.",
+          "classification": "RESTRICTED",
+          "nullMeaning": "No explicit ticket association was recorded for the intent."
+        },
         "delivered_at": {
           "description": "Earliest observed delivered or read provider timestamp.",
           "classification": "INTERNAL",

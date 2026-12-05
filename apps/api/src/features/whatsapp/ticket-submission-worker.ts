@@ -262,6 +262,7 @@ export function createTicketSubmissionWorker(
           expiresAt: currentUser === draft.ownerId ? claim.replyExpiresAt : now,
           requiredGlpiUserId: draft.ownerId,
           supportSessionId: claim.supportSessionId ?? undefined,
+          ticketId: ticketId ?? undefined,
         },
         businessPhoneId,
         move,

@@ -427,6 +427,7 @@ Lifecycle: Enqueued before dispatch. Retried only after an explicit provider thr
 | `support_session_id` | `uuid` | yes | — | INTERNAL | Operational support session associated with this automated reply. | The reply has no instrumented support session. | — |
 | `delivered_at` | `timestamp(3) with time zone` | yes | — | INTERNAL | Earliest observed delivered or read provider timestamp. | No instrumented delivery timestamp exists. | — |
 | `pricing` | `jsonb` | yes | — | INTERNAL | Sanitized PMP attributes from a delivered/read notification. Stores a known market only. | No supported provider classification was observed. | — |
+| `ticket_id` | `bigint` | yes | — | RESTRICTED | Exact GLPI ticket associated with this specific reply intent. | No explicit ticket association was recorded for the intent. | — |
 
 ### Constraints and indexes
 

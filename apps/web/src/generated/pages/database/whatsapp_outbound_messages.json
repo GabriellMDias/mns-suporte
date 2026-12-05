@@ -155,6 +155,16 @@
       "Meaning": "Sanitized PMP attributes from a delivered/read notification. Stores a known market only.",
       "Null meaning": "No supported provider classification was observed.",
       "Unit": "—"
+    },
+    {
+      "Column": "ticket_id",
+      "PostgreSQL type": "bigint",
+      "Nullable": "yes",
+      "Default": "—",
+      "Classification": "RESTRICTED",
+      "Meaning": "Exact GLPI ticket associated with this specific reply intent.",
+      "Null meaning": "No explicit ticket association was recorded for the intent.",
+      "Unit": "—"
     }
   ],
   "constraints": [

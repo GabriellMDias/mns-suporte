@@ -25,7 +25,8 @@ requester data. The browser uses the same-origin generated SDK.
   authority over provider-side operations continue to apply.
 - `apps/web/src/features/admin/` owns the product shell and operator workflows.
   Internal Orion documentation retains its build-time isolation.
-- `20261204000000_whatsapp_web_operations` is the only new schema migration. Its
+- `20261204000000_whatsapp_web_operations` adds the console schema. `20261204190000_whatsapp_outbound_ticket_reference`
+  associates each outgoing reply with its exact ticket when known. The
   least-privilege grants and bounded maintenance accompany the release. The
   generated schema, API contract, SDK and local documentation match their
   authoring sources.

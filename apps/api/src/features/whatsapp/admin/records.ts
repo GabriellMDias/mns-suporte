@@ -255,11 +255,8 @@ export async function messages(
   };
   const rows = await store.$queryRaw<Row[]>`
     SELECT m.id,m.payload,m.state,m.created_at,greatest(m.created_at,m.attempt_started_at,m.delivery_status_at) AS updated_at,
-      m.attempts,m.provider_error_code,m.support_session_id,s.glpi_user_id AS user_id,t.ticket_id
+      m.attempts,m.provider_error_code,m.support_session_id,s.glpi_user_id AS user_id,m.ticket_id
     FROM whatsapp_outbound_messages m LEFT JOIN whatsapp_support_sessions s ON s.id=m.support_session_id
-      LEFT JOIN LATERAL (SELECT ticket_id FROM whatsapp_ticket_submissions
-        WHERE support_session_id=m.support_session_id AND ticket_id IS NOT NULL
-        ORDER BY opened_at DESC NULLS LAST,draft_id DESC LIMIT 1) t ON true
     WHERE m.business_phone_id=${phone} AND m.created_at>=${period.start} AND m.created_at<${period.end}
       ${query.state ? Prisma.sql`AND m.state=${query.state}::"WhatsAppOutboundState"` : Prisma.empty}
       ${
@@ -273,7 +270,7 @@ export async function messages(
       }
       ${query.noticeIssue ? Prisma.sql`AND (m.payload ? 'closure') AND m.state IN ('FAILED','UNCERTAIN','EXPIRED')` : Prisma.empty}
       ${query.userId ? Prisma.sql`AND (s.glpi_user_id=${query.userId} OR m.payload->>'requiredGlpiUserId'=${String(query.userId)})` : Prisma.empty}
-      ${query.ticketId ? Prisma.sql`AND (t.ticket_id=${query.ticketId} OR m.payload#>>'{closure,ticketId}'=${String(query.ticketId)})` : Prisma.empty}
+      ${query.ticketId ? Prisma.sql`AND (m.ticket_id=${query.ticketId} OR m.payload#>>'{closure,ticketId}'=${String(query.ticketId)})` : Prisma.empty}
     ORDER BY m.created_at DESC,m.id DESC LIMIT ${pageSize + 1} OFFSET ${offset(query.page)}
   `;
   return paged(

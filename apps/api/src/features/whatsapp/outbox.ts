@@ -29,6 +29,7 @@ export async function enqueueWhatsAppReply(
     expiresAt: Date;
     payload: OutboundPayload;
     supportSessionId?: string;
+    ticketId?: bigint;
   },
   onDuplicate: "validate" | "retain_first" = "validate",
 ): Promise<void> {
@@ -51,6 +52,7 @@ export async function enqueueWhatsAppReply(
   if (
     existing.businessPhoneId !== input.businessPhoneId ||
     existing.expiresAt.getTime() !== input.expiresAt.getTime() ||
+    existing.ticketId !== (input.ticketId ?? null) ||
     !isDeepStrictEqual(existing.payload, input.payload)
   )
     throw new Error("Conflicting WhatsApp reply intent");
