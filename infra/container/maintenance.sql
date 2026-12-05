@@ -103,6 +103,24 @@ BEGIN
         )
         RETURNING 1
     ),
+    admin_sessions AS (
+        DELETE FROM public.whatsapp_admin_sessions WHERE token_digest IN (
+            SELECT token_digest FROM public.whatsapp_admin_sessions
+            WHERE expires_at < now() ORDER BY expires_at LIMIT 250 FOR UPDATE SKIP LOCKED
+        ) RETURNING 1
+    ),
+    support_sessions AS (
+        DELETE FROM public.whatsapp_support_sessions WHERE id IN (
+            SELECT id FROM public.whatsapp_support_sessions WHERE last_at < now() - interval '30 days'
+            ORDER BY last_at LIMIT 250 FOR UPDATE SKIP LOCKED
+        ) RETURNING 1
+    ),
+    admin_audit AS (
+        DELETE FROM public.whatsapp_admin_audit WHERE id IN (
+            SELECT id FROM public.whatsapp_admin_audit WHERE occurred_at < now() - interval '180 days'
+            ORDER BY occurred_at LIMIT 250 FOR UPDATE SKIP LOCKED
+        ) RETURNING 1
+    ),
     feedback AS (
         DELETE FROM public.whatsapp_troubleshooting_feedback
         WHERE draft_id IN (
@@ -117,7 +135,9 @@ BEGIN
         'outbox', (SELECT count(*) FROM outbox), 'challenges', (SELECT count(*) FROM challenges),
         'identities', (SELECT count(*) FROM identities), 'preferences', (SELECT count(*) FROM preferences),
         'conversations', (SELECT count(*) FROM conversations), 'submissions', (SELECT count(*) FROM submissions),
-        'feedback', (SELECT count(*) FROM feedback)
+        'feedback', (SELECT count(*) FROM feedback),
+        'admin_sessions', (SELECT count(*) FROM admin_sessions), 'support_sessions', (SELECT count(*) FROM support_sessions),
+        'admin_audit', (SELECT count(*) FROM admin_audit)
     ) INTO report;
     RETURN report;
 END;

@@ -49,7 +49,13 @@ export async function expectNoStoredUserData(page: Page) {
     session: Object.entries(sessionStorage),
   }));
   const origin = new URL(page.url()).origin;
-  expect(storage.local, "localStorage must stay empty").toEqual([]);
+  expect(
+    storage.local.filter(
+      ([key, value]) =>
+        key !== "mns-suporte-theme" || (value !== "dark" && value !== "light"),
+    ),
+    "localStorage may hold only the theme preference",
+  ).toEqual([]);
   expect(
     storage.session.filter(
       ([key, value]) => !(isRouterReloadMarker(key, origin) && value === "1"),

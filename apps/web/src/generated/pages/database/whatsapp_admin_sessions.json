@@ -1,0 +1,42 @@
+{
+  "kind": "database",
+  "name": "whatsapp_admin_sessions",
+  "description": "Opaque browser authentication sessions stored as keyed digests.",
+  "owner": "WhatsApp web operations",
+  "classification": "RESTRICTED",
+  "lifecycle": "Revoked on logout; expires after eight hours and is pruned by database maintenance.",
+  "columns": [
+    {
+      "Column": "token_digest",
+      "PostgreSQL type": "text",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "RESTRICTED",
+      "Meaning": "Keyed digest of a random session token, bound to current credentials.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "expires_at",
+      "PostgreSQL type": "timestamp(3) with time zone",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Absolute expiration for the browser session.",
+      "Null meaning": "—",
+      "Unit": "—"
+    }
+  ],
+  "constraints": [
+    {
+      "Object": "whatsapp_admin_sessions_pkey",
+      "Physical definition": "PRIMARY KEY (token_digest)",
+      "Purpose": "Keeps session digests unique."
+    },
+    {
+      "Object": "whatsapp_admin_sessions_expiry_idx",
+      "Physical definition": "CREATE INDEX whatsapp_admin_sessions_expiry_idx ON public.whatsapp_admin_sessions USING btree (expires_at)",
+      "Purpose": "Supports bounded expiration pruning."
+    }
+  ]
+}

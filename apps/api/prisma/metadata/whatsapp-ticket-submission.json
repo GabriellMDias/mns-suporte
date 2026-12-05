@@ -105,6 +105,16 @@
           "description": "Last notified GLPI status, processed follow-up ID and observed closure time for the ticket activity watch.",
           "classification": "INTERNAL",
           "nullMeaning": "The legacy closure watch has no activity baseline yet."
+        },
+        "support_session_id": {
+          "description": "Support session associated with a confirmed draft.",
+          "classification": "INTERNAL",
+          "nullMeaning": "The draft submission predates instrumented support sessions."
+        },
+        "opened_at": {
+          "description": "Time when the API committed confirmation of GLPI ticket creation.",
+          "classification": "INTERNAL",
+          "nullMeaning": "The confirmation is missing or predates instrumentation."
         }
       },
       "objects": {
@@ -112,7 +122,9 @@
         "whatsapp_ticket_submissions_dispatch_idx": "Finds eligible jobs for one Meta business phone number.",
         "whatsapp_ticket_submissions_progress_check": "Enforces consistent progress, result and claim counts.",
         "whatsapp_ticket_submissions_closure_watch": "Requires a confirmed GLPI ticket and an explicit consent grant for any scheduled check.",
-        "whatsapp_ticket_submissions_closure_idx": "Finds due ticket closure checks within one business number."
+        "whatsapp_ticket_submissions_closure_idx": "Finds due ticket closure checks within one business number.",
+        "whatsapp_ticket_submissions_session_idx": "Joins GLPI ticket and attachment status to an instrumented support session.",
+        "whatsapp_ticket_submissions_opened_idx": "Supports period metrics for confirmed ticket creation."
       }
     }
   },

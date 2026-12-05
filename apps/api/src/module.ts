@@ -8,6 +8,7 @@ import type { Database } from "./database.js";
 import type { ErrorDefinition } from "./errors.js";
 import type {
   WhatsAppConversationConfig,
+  WhatsAppAdminConfig,
   WhatsAppWebhookConfig,
 } from "./config.js";
 
@@ -26,6 +27,7 @@ export type ApiOperation = Readonly<{
   operationId: string;
   description: string;
   authenticated?: true;
+  adminSession?: true;
   schema: Readonly<{
     params?: TSchema;
     querystring?: TSchema;
@@ -44,6 +46,7 @@ export type ModuleResources = Readonly<{
   verifier?: AccessTokenVerifier;
   whatsappWebhook?: WhatsAppWebhookConfig;
   whatsappConversation?: WhatsAppConversationConfig;
+  whatsappAdmin?: WhatsAppAdminConfig;
 }>;
 
 /** A module whose dependencies are satisfied and whose routes can mount. */

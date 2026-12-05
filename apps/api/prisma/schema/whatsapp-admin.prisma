@@ -1,0 +1,66 @@
+model WhatsAppAdminSession {
+  tokenDigest String   @id(map: "whatsapp_admin_sessions_pkey") @map("token_digest")
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt], map: "whatsapp_admin_sessions_expiry_idx")
+  @@map("whatsapp_admin_sessions")
+}
+
+model WhatsAppAdminThrottle {
+  id        Int      @id(map: "whatsapp_admin_throttle_pkey")
+  startedAt DateTime @map("started_at") @db.Timestamptz(3)
+  attempts  Int
+
+  @@map("whatsapp_admin_throttle")
+}
+
+model WhatsAppSupportSession {
+  id              String   @id(map: "whatsapp_support_sessions_pkey") @db.Uuid
+  businessPhoneId String   @map("business_phone_id")
+  scopeKey        String   @map("scope_key")
+  glpiUserId      BigInt?  @map("glpi_user_id")
+  phoneLastFour   String?  @map("phone_last_four")
+  startedAt       DateTime @map("started_at") @db.Timestamptz(3)
+  lastAt          DateTime @map("last_at") @db.Timestamptz(3)
+  phase           String
+
+  @@index([businessPhoneId, startedAt], map: "whatsapp_support_sessions_started_idx")
+  @@index([businessPhoneId, lastAt, id], map: "whatsapp_support_sessions_recent_idx")
+  @@index([scopeKey, lastAt], map: "whatsapp_support_sessions_scope_idx")
+  @@map("whatsapp_support_sessions")
+}
+
+model WhatsAppOperationalSettings {
+  id              Int      @id(map: "whatsapp_operational_settings_pkey")
+  supportContact  String?  @map("support_contact")
+  budget          Decimal? @db.Decimal(14, 6)
+  currency        String   @default("BRL")
+  intakeEnabled   Boolean  @default(true) @map("intake_enabled")
+  guidanceEnabled Boolean @default(true) @map("guidance_enabled")
+  revision        Int      @default(0)
+
+  @@map("whatsapp_operational_settings")
+}
+
+model WhatsAppPricingRate {
+  id            String   @id(map: "whatsapp_pricing_rates_pkey") @db.Uuid
+  market        String
+  currency      String
+  category      String
+  unitAmount    Decimal  @map("unit_amount") @db.Decimal(14, 6)
+  effectiveFrom DateTime @map("effective_from") @db.Timestamptz(3)
+
+  @@unique([market, currency, category, effectiveFrom], map: "whatsapp_pricing_rates_version_key")
+  @@map("whatsapp_pricing_rates")
+}
+
+model WhatsAppAdminAudit {
+  id         String   @id(map: "whatsapp_admin_audit_pkey") @db.Uuid
+  action     String
+  actor      String   @db.Uuid
+  target     String
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(3)
+
+  @@index([occurredAt], map: "whatsapp_admin_audit_time_idx")
+  @@map("whatsapp_admin_audit")
+}

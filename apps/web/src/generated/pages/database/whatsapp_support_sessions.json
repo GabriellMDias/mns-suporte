@@ -1,0 +1,112 @@
+{
+  "kind": "database",
+  "name": "whatsapp_support_sessions",
+  "description": "Operational support periods correlated to an internal WhatsApp scope.",
+  "owner": "WhatsApp web operations",
+  "classification": "RESTRICTED",
+  "lifecycle": "Begins on the first handled input or after thirty minutes idle. Pruned after thirty days without activity.",
+  "columns": [
+    {
+      "Column": "id",
+      "PostgreSQL type": "uuid",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Opaque application identifier.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "business_phone_id",
+      "PostgreSQL type": "text",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Business number identifier.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "scope_key",
+      "PostgreSQL type": "text",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "RESTRICTED",
+      "Meaning": "Internal identity correlation key.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "glpi_user_id",
+      "PostgreSQL type": "bigint",
+      "Nullable": "yes",
+      "Default": "—",
+      "Classification": "RESTRICTED",
+      "Meaning": "Directory identity observed during this session.",
+      "Null meaning": "Identity was not established.",
+      "Unit": "—"
+    },
+    {
+      "Column": "phone_last_four",
+      "PostgreSQL type": "text",
+      "Nullable": "yes",
+      "Default": "—",
+      "Classification": "RESTRICTED",
+      "Meaning": "Masked recipient suffix.",
+      "Null meaning": "The sender phone was not supplied.",
+      "Unit": "—"
+    },
+    {
+      "Column": "started_at",
+      "PostgreSQL type": "timestamp(3) with time zone",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "First routed interaction time.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "last_at",
+      "PostgreSQL type": "timestamp(3) with time zone",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Most recent routed interaction time.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "phase",
+      "PostgreSQL type": "text",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Latest safe conversation step.",
+      "Null meaning": "—",
+      "Unit": "—"
+    }
+  ],
+  "constraints": [
+    {
+      "Object": "whatsapp_support_sessions_pkey",
+      "Physical definition": "PRIMARY KEY (id)",
+      "Purpose": "Keeps unique support-session identifiers."
+    },
+    {
+      "Object": "whatsapp_support_sessions_recent_idx",
+      "Physical definition": "CREATE INDEX whatsapp_support_sessions_recent_idx ON public.whatsapp_support_sessions USING btree (business_phone_id, last_at, id)",
+      "Purpose": "Supports recent and oldest session listing."
+    },
+    {
+      "Object": "whatsapp_support_sessions_scope_idx",
+      "Physical definition": "CREATE INDEX whatsapp_support_sessions_scope_idx ON public.whatsapp_support_sessions USING btree (scope_key, last_at)",
+      "Purpose": "Finds recent interaction periods for a known scope."
+    },
+    {
+      "Object": "whatsapp_support_sessions_started_idx",
+      "Physical definition": "CREATE INDEX whatsapp_support_sessions_started_idx ON public.whatsapp_support_sessions USING btree (business_phone_id, started_at)",
+      "Purpose": "Scopes period metrics to one business number."
+    }
+  ]
+}

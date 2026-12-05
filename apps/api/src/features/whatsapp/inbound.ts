@@ -1,3 +1,4 @@
+import { readPricing, type PricingEvidence } from "./admin/pricing.js";
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
 import { webhookEnvelope } from "./contracts.js";
@@ -61,6 +62,8 @@ const statusSchema = Type.Object({
   timestamp: base.timestamp,
   biz_opaque_callback_data: Type.Optional(Type.String({ maxLength: 512 })),
   errors: Type.Optional(Type.Array(Type.Unknown())),
+  pricing: Type.Optional(Type.Unknown()),
+  recipient_id: Type.Optional(Type.Unknown()),
 });
 const providerError = Type.Object({
   code: Type.Integer({ minimum: 1, maximum: 2_147_483_647 }),
@@ -99,6 +102,7 @@ export type DeliveryStatus = Readonly<{
   state: (typeof deliveryStates)[keyof typeof deliveryStates];
   occurredAt: Date;
   errorCode?: number;
+  pricing?: PricingEvidence;
 }>;
 
 export type WebhookEvents = {
@@ -164,7 +168,9 @@ export function readWebhookEvents(
         if (!Value.Check(statusSchema, status)) continue;
         const callbackId = status.biz_opaque_callback_data;
         const error = status.errors?.[0];
+        const pricing = readPricing(status.pricing, status.recipient_id);
         events.statuses.push({
+          ...(pricing ? { pricing } : {}),
           messageId: status.id,
           callbackId: Value.Check(deliveryIdSchema, callbackId)
             ? callbackId

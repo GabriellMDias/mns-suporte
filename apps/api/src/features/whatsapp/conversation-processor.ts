@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { recordSupportActivity, supportStep } from "./admin/activity.js";
 import type { Database } from "../../database.js";
 import type {
   WhatsAppConversationAction,
@@ -52,6 +53,8 @@ export type ReplyAddress = {
   recipient: OutboundPayload["recipient"];
   expiresAt: Date;
   requiredGlpiUserId?: number;
+  supportSessionId?: string;
+  ticketId?: bigint;
 };
 type Claim = {
   kind: "claim";
@@ -202,6 +205,7 @@ export async function applyMove(
         businessPhoneId,
         scopeKey: address.scopeKey,
         requesterId,
+        supportSessionId: address.supportSessionId,
         ...payload,
       },
       skipDuplicates: true,
@@ -231,6 +235,8 @@ export async function applyMove(
       id: randomUUID(),
       businessPhoneId,
       expiresAt: address.expiresAt,
+      supportSessionId: address.supportSessionId,
+      ticketId: address.ticketId,
       payload: {
         recipient: address.recipient,
         content: move.reply,
@@ -291,6 +297,7 @@ export function createConversationProcessor(
         });
         return { kind: "processed" };
       }
+      address.supportSessionId = message.supportSessionId ?? undefined;
       let action = message.conversationAction;
       let requesterId = message.conversationRequesterId;
       const userId =
@@ -307,9 +314,14 @@ export function createConversationProcessor(
           return { kind: "identify", message };
         }
         const state = await stateFor(tx, address.scopeKey);
+        const settings = await tx.whatsAppOperationalSettings.findUnique({
+          where: { id: 1 },
+        });
         const move = routeConversation(state, input, {
           userId,
-          supportContact,
+          supportContact: settings?.supportContact ?? supportContact,
+          intakeEnabled: settings?.intakeEnabled,
+          guidanceEnabled: settings?.guidanceEnabled,
           noticesEnabled: !(await tx.whatsAppClosurePreference.findUnique({
             where: { scopeKey: address.scopeKey, revokedAt: { not: null } },
             select: { scopeKey: true },
@@ -328,6 +340,22 @@ export function createConversationProcessor(
           return { kind: "personalize", messageId: message.messageId, userId };
         const personalized =
           sameProfile && isMainMenu(move) && profile.firstName;
+        const step = supportStep(move.state);
+        address.supportSessionId = await recordSupportActivity(
+          tx,
+          message,
+          address.scopeKey,
+          userId,
+          step,
+          now,
+        );
+        await inbox.update({
+          where,
+          data: {
+            supportSessionId: address.supportSessionId,
+            supportStep: step,
+          },
+        });
         await applyMove(
           tx,
           personalized ? { ...address, requiredGlpiUserId: userId } : address,
@@ -426,6 +454,13 @@ export function createConversationProcessor(
           (await verifiedUser(tx, address.scopeKey, now)) !== lookup.requesterId
         )
           return;
+        const queriedTicket =
+          lookup.query.kind === "detail" ? lookup.query.ticketId : undefined;
+        const ticketId =
+          result.kind === "ready" &&
+          result.tickets.some((ticket) => ticket.id === queriedTicket)
+            ? queriedTicket
+            : undefined;
         await enqueueWhatsAppReply(tx, {
           id: randomUUID(),
           businessPhoneId,
@@ -435,6 +470,8 @@ export function createConversationProcessor(
               now.getTime() + lookupReplyLifetime,
             ),
           ),
+          supportSessionId: address.supportSessionId,
+          ticketId: ticketId === undefined ? undefined : BigInt(ticketId),
           payload: {
             recipient: address.recipient,
             content: ticketQueryReply(lookup.query, result),
@@ -448,26 +485,41 @@ export function createConversationProcessor(
       // is the source of truth for the response.
       const userId = await verifiedUser(tx, address.scopeKey, now);
       const state = await stateFor(tx, address.scopeKey);
+      const move = greetMenu(
+        finishVerification(
+          state,
+          userId,
+          action === "REQUEST_CODE" ? "email" : "code",
+          confirmation?.kind === "verified" &&
+            confirmation.glpiUserId === userId &&
+            phoneSync &&
+            phoneSync !== "already_present"
+            ? phoneSync === "updated"
+            : undefined,
+        ),
+        verifiedId === userId ? firstName : undefined,
+      );
+      if (address.supportSessionId) {
+        const step = supportStep(move.state);
+        await tx.whatsAppSupportSession.updateMany({
+          where: { id: address.supportSessionId },
+          data: {
+            phase: step,
+            ...(userId === undefined ? {} : { glpiUserId: BigInt(userId) }),
+          },
+        });
+        await tx.whatsAppInboundMessage.update({
+          where: { messageId: message.messageId },
+          data: { supportStep: step },
+        });
+      }
       await applyMove(
         tx,
         firstName && verifiedId === userId
           ? { ...address, requiredGlpiUserId: userId }
           : address,
         businessPhoneId,
-        greetMenu(
-          finishVerification(
-            state,
-            userId,
-            action === "REQUEST_CODE" ? "email" : "code",
-            confirmation?.kind === "verified" &&
-              confirmation.glpiUserId === userId &&
-              phoneSync &&
-              phoneSync !== "already_present"
-              ? phoneSync === "updated"
-              : undefined,
-          ),
-          verifiedId === userId ? firstName : undefined,
-        ),
+        move,
         now,
       );
     });

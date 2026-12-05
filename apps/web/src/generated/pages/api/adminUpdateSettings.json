@@ -1,0 +1,796 @@
+{
+  "kind": "api",
+  "operationId": "adminUpdateSettings",
+  "summary": "",
+  "description": "Update runtime settings using a revision check.",
+  "security": [{ "adminSession": [] }],
+  "components": {
+    "securitySchemes": {
+      "adminSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-mns-admin"
+      }
+    }
+  },
+  "method": "PUT",
+  "path": "/admin/settings",
+  "tags": ["WhatsApp webhook"],
+  "authentication": "adminSession (apiKey)",
+  "parameters": [],
+  "request": {
+    "required": true,
+    "description": "",
+    "content": {
+      "application/json": {
+        "schema": {
+          "type": "object",
+          "required": [
+            "supportContact",
+            "budget",
+            "currency",
+            "intakeEnabled",
+            "guidanceEnabled",
+            "revision"
+          ],
+          "properties": {
+            "supportContact": {
+              "anyOf": [
+                { "type": "string", "maxLength": 400 },
+                { "type": "null" }
+              ]
+            },
+            "budget": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
+                },
+                { "type": "null" }
+              ]
+            },
+            "currency": {
+              "anyOf": [
+                { "type": "string", "const": "BRL" },
+                { "type": "string", "const": "USD" }
+              ]
+            },
+            "intakeEnabled": { "type": "boolean" },
+            "guidanceEnabled": { "type": "boolean" },
+            "revision": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "schema": {
+      "type": "object",
+      "required": [
+        "supportContact",
+        "budget",
+        "currency",
+        "intakeEnabled",
+        "guidanceEnabled",
+        "revision"
+      ],
+      "properties": {
+        "supportContact": {
+          "anyOf": [{ "type": "string", "maxLength": 400 }, { "type": "null" }]
+        },
+        "budget": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
+            },
+            { "type": "null" }
+          ]
+        },
+        "currency": {
+          "anyOf": [
+            { "type": "string", "const": "BRL" },
+            { "type": "string", "const": "USD" }
+          ]
+        },
+        "intakeEnabled": { "type": "boolean" },
+        "guidanceEnabled": { "type": "boolean" },
+        "revision": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "fields": [
+      {
+        "name": "supportContact",
+        "type": "string (max length 400) | null",
+        "required": true
+      },
+      {
+        "name": "budget",
+        "type": "string (pattern ^(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$) | null",
+        "required": true
+      },
+      { "name": "currency", "type": "\"BRL\" | \"USD\"", "required": true },
+      { "name": "intakeEnabled", "type": "boolean", "required": true },
+      { "name": "guidanceEnabled", "type": "boolean", "required": true },
+      { "name": "revision", "type": "integer (minimum 0)", "required": true }
+    ]
+  },
+  "responses": [
+    {
+      "status": "200",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "supportContact",
+              "budget",
+              "currency",
+              "intakeEnabled",
+              "guidanceEnabled",
+              "revision",
+              "environmentContact",
+              "rates"
+            ],
+            "properties": {
+              "supportContact": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 400 },
+                  { "type": "null" }
+                ]
+              },
+              "budget": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "currency": {
+                "anyOf": [
+                  { "type": "string", "const": "BRL" },
+                  { "type": "string", "const": "USD" }
+                ]
+              },
+              "intakeEnabled": { "type": "boolean" },
+              "guidanceEnabled": { "type": "boolean" },
+              "revision": { "type": "integer", "minimum": 0 },
+              "environmentContact": {
+                "anyOf": [{ "type": "string" }, { "type": "null" }]
+              },
+              "rates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "currency",
+                    "category",
+                    "effectiveFrom",
+                    "unitAmount"
+                  ],
+                  "properties": {
+                    "currency": {
+                      "anyOf": [
+                        { "type": "string", "const": "BRL" },
+                        { "type": "string", "const": "USD" }
+                      ]
+                    },
+                    "category": {
+                      "anyOf": [
+                        { "type": "string", "const": "service" },
+                        { "type": "string", "const": "utility" },
+                        { "type": "string", "const": "authentication" },
+                        {
+                          "type": "string",
+                          "const": "authentication_international"
+                        },
+                        { "type": "string", "const": "marketing" }
+                      ]
+                    },
+                    "effectiveFrom": {
+                      "type": "string",
+                      "pattern": "^20[2-9][0-9]-[0-9]{2}-[0-9]{2}$"
+                    },
+                    "unitAmount": {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": [
+          "supportContact",
+          "budget",
+          "currency",
+          "intakeEnabled",
+          "guidanceEnabled",
+          "revision",
+          "environmentContact",
+          "rates"
+        ],
+        "properties": {
+          "supportContact": {
+            "anyOf": [
+              { "type": "string", "maxLength": 400 },
+              { "type": "null" }
+            ]
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
+              },
+              { "type": "null" }
+            ]
+          },
+          "currency": {
+            "anyOf": [
+              { "type": "string", "const": "BRL" },
+              { "type": "string", "const": "USD" }
+            ]
+          },
+          "intakeEnabled": { "type": "boolean" },
+          "guidanceEnabled": { "type": "boolean" },
+          "revision": { "type": "integer", "minimum": 0 },
+          "environmentContact": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }]
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "currency",
+                "category",
+                "effectiveFrom",
+                "unitAmount"
+              ],
+              "properties": {
+                "currency": {
+                  "anyOf": [
+                    { "type": "string", "const": "BRL" },
+                    { "type": "string", "const": "USD" }
+                  ]
+                },
+                "category": {
+                  "anyOf": [
+                    { "type": "string", "const": "service" },
+                    { "type": "string", "const": "utility" },
+                    { "type": "string", "const": "authentication" },
+                    {
+                      "type": "string",
+                      "const": "authentication_international"
+                    },
+                    { "type": "string", "const": "marketing" }
+                  ]
+                },
+                "effectiveFrom": {
+                  "type": "string",
+                  "pattern": "^20[2-9][0-9]-[0-9]{2}-[0-9]{2}$"
+                },
+                "unitAmount": {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
+                }
+              }
+            }
+          }
+        }
+      },
+      "fields": [
+        {
+          "name": "supportContact",
+          "type": "string (max length 400) | null",
+          "required": true
+        },
+        {
+          "name": "budget",
+          "type": "string (pattern ^(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$) | null",
+          "required": true
+        },
+        { "name": "currency", "type": "\"BRL\" | \"USD\"", "required": true },
+        { "name": "intakeEnabled", "type": "boolean", "required": true },
+        { "name": "guidanceEnabled", "type": "boolean", "required": true },
+        { "name": "revision", "type": "integer (minimum 0)", "required": true },
+        {
+          "name": "environmentContact",
+          "type": "string | null",
+          "required": true
+        },
+        { "name": "rates", "type": "array of object", "required": true },
+        {
+          "name": "rates[].currency",
+          "type": "\"BRL\" | \"USD\"",
+          "required": true
+        },
+        {
+          "name": "rates[].category",
+          "type": "\"service\" | \"utility\" | \"authentication\" | \"authentication_international\" | \"marketing\"",
+          "required": true
+        },
+        {
+          "name": "rates[].effectiveFrom",
+          "type": "string (pattern ^20[2-9][0-9]-[0-9]{2}-[0-9]{2}$)",
+          "required": true
+        },
+        {
+          "name": "rates[].unitAmount",
+          "type": "string (pattern ^(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$)",
+          "required": true
+        }
+      ]
+    },
+    {
+      "status": "400",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    },
+    {
+      "status": "401",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    },
+    {
+      "status": "403",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    },
+    {
+      "status": "404",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    },
+    {
+      "status": "409",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    },
+    {
+      "status": "429",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    },
+    {
+      "status": "500",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    },
+    {
+      "status": "503",
+      "description": "Response",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "requestId"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+                  "message": { "type": "string" },
+                  "requestId": { "type": "string" },
+                  "traceId": { "type": "string" },
+                  "errorId": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "schema": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "requestId"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "message": { "type": "string" },
+              "requestId": { "type": "string" },
+              "traceId": { "type": "string" },
+              "errorId": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "fields": [
+        { "name": "error", "type": "object", "required": true },
+        {
+          "name": "error.code",
+          "type": "string (pattern ^[A-Z][A-Z0-9_]*$)",
+          "required": true
+        },
+        { "name": "error.message", "type": "string", "required": true },
+        { "name": "error.requestId", "type": "string", "required": true },
+        { "name": "error.traceId", "type": "string", "required": false },
+        { "name": "error.errorId", "type": "string", "required": false }
+      ]
+    }
+  ]
+}

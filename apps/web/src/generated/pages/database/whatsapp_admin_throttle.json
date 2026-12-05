@@ -1,0 +1,57 @@
+{
+  "kind": "database",
+  "name": "whatsapp_admin_throttle",
+  "description": "Shared fixed login-attempt budget for the single account.",
+  "owner": "WhatsApp web operations",
+  "classification": "INTERNAL",
+  "lifecycle": "The singleton row rolls forward when the one-minute window elapses.",
+  "columns": [
+    {
+      "Column": "id",
+      "PostgreSQL type": "integer",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Singleton key.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "started_at",
+      "PostgreSQL type": "timestamp(3) with time zone",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Start of the active attempt window.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "attempts",
+      "PostgreSQL type": "integer",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Number of attempts admitted in the current window.",
+      "Null meaning": "—",
+      "Unit": "—"
+    }
+  ],
+  "constraints": [
+    {
+      "Object": "admin_singleton_id",
+      "Physical definition": "CHECK ((id = 1))",
+      "Purpose": "Restricts the table to the first singleton key."
+    },
+    {
+      "Object": "admin_throttle_attempts",
+      "Physical definition": "CHECK (((attempts >= 1) AND (attempts <= 12)))",
+      "Purpose": "Bounds the account-wide attempt count."
+    },
+    {
+      "Object": "whatsapp_admin_throttle_pkey",
+      "Physical definition": "PRIMARY KEY (id)",
+      "Purpose": "Keeps one record per singleton key."
+    }
+  ]
+}

@@ -1,0 +1,300 @@
+import { useQuery } from "@tanstack/react-query";
+import { getRouteApi, Link } from "@tanstack/react-router";
+import { apiClient } from "../../api-client.js";
+import { Button } from "../../components.js";
+import {
+  adminData,
+  formText,
+  adminKey,
+  fmt,
+  Pager,
+  Panel,
+  phaseLabels,
+  QueryState,
+  shortDate,
+  Status,
+  typeLabels,
+} from "./shared.js";
+
+const route = getRouteApi("/atendimentos");
+const feedback: Record<string, string> = {
+  RESOLVED: "Resolvido",
+  NOT_RESOLVED: "Não resolveu",
+  SKIPPED: "Pulou a sugestão",
+};
+
+export function SessionsPage() {
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
+  const { page = 1, id, messages = 1, ...filters } = search;
+  const list = useQuery({
+    queryKey: [...adminKey, "sessions", filters, page],
+    queryFn: async ({ signal }) =>
+      adminData(
+        await apiClient().GET("/admin/support-sessions", {
+          params: { query: { ...filters, page } },
+          signal,
+        }),
+      ),
+  });
+  const detail = useQuery({
+    queryKey: [...adminKey, "session-detail", id, messages],
+    enabled: !!id,
+    queryFn: async ({ signal }) =>
+      adminData(
+        await apiClient().GET("/admin/support-sessions/{id}", {
+          params: { path: { id: id! }, query: { page: messages } },
+          signal,
+        }),
+      ),
+  });
+  return (
+    <>
+      <div className="mns-heading">
+        <h1>Atendimentos</h1>
+      </div>
+      <Panel>
+        <form
+          className="mns-filters"
+          key={JSON.stringify(filters)}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const userId = Number(form.get("userId")) || undefined;
+            const phone = formText(form, "phone") || undefined;
+            const state = form.get("state") as typeof search.state;
+            const order = form.get("order") as typeof search.order;
+            void navigate({
+              search: {
+                userId,
+                phone,
+                state: state || undefined,
+                order,
+                page: 1,
+              },
+            });
+          }}
+        >
+          <label>
+            ID no GLPI
+            <input
+              name="userId"
+              type="number"
+              min="1"
+              max={Number.MAX_SAFE_INTEGER}
+              defaultValue={filters.userId}
+            />
+          </label>
+          <label>
+            Final do WhatsApp
+            <input
+              name="phone"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]{4}"
+              maxLength={4}
+              defaultValue={filters.phone}
+            />
+          </label>
+          <label>
+            Situação
+            <select name="state" defaultValue={filters.state}>
+              <option value="">Todas</option>
+              <option value="active">Em andamento</option>
+              <option value="closed">Encerrado por inatividade</option>
+              <option value="issue">Com ocorrência</option>
+            </select>
+          </label>
+          <label>
+            Ordenar
+            <select name="order" defaultValue={filters.order ?? "desc"}>
+              <option value="desc">Mais recentes</option>
+              <option value="asc">Mais antigos</option>
+            </select>
+          </label>
+          <Button type="submit" variant="primary">
+            Pesquisar
+          </Button>
+        </form>
+      </Panel>
+      <div className="mns-split">
+        <Panel title="Atendimentos registrados" className="mns-session-list">
+          <QueryState
+            pending={list.isPending}
+            error={list.error}
+            reload={() => void list.refetch()}
+          />
+          {list.data?.items.length === 0 && (
+            <p className="mns-empty">
+              Nenhum atendimento encontrado. A lista inclui os atendimentos
+              registrados pelo painel e ainda retidos.
+            </p>
+          )}
+          {list.data?.items.map((item) => (
+            <Link
+              key={item.id}
+              to="/atendimentos"
+              aria-current={id === item.id ? "true" : undefined}
+              search={{ ...search, id: item.id, messages: 1 }}
+            >
+              <strong>
+                {item.userId
+                  ? "Usuário GLPI #" + item.userId
+                  : "Colaborador não identificado"}
+              </strong>
+              <small>
+                {item.phone ? "WhatsApp •••• " + item.phone : "WhatsApp oculto"}{" "}
+                · {shortDate.format(new Date(item.lastAt))}
+              </small>
+              <small>
+                {phaseLabels[item.phase] ?? "Etapa desconhecida"} ·{" "}
+                {item.active ? "Em andamento" : "Encerrado"}
+                {item.ticketId ? " · Chamado #" + item.ticketId : ""}
+              </small>
+              {item.hasIssue && (
+                <span className="mns-warn">Com ocorrência</span>
+              )}
+            </Link>
+          ))}
+          {list.data && (
+            <Pager
+              page={page}
+              next={list.data.next}
+              change={(next) =>
+                void navigate({
+                  search: {
+                    ...search,
+                    page: next,
+                    id: undefined,
+                    messages: undefined,
+                  },
+                })
+              }
+            />
+          )}
+        </Panel>
+        <Panel title="Detalhes do atendimento">
+          {!id && (
+            <p className="mns-empty">
+              Selecione um atendimento para consultar as interações e os
+              chamados associados.
+            </p>
+          )}
+          {id && (
+            <QueryState
+              pending={detail.isPending}
+              error={detail.error}
+              reload={() => void detail.refetch()}
+            />
+          )}
+          {detail.data && (
+            <>
+              <p className="mns-muted">
+                Início em{" "}
+                {shortDate.format(new Date(detail.data.session.startedAt))} ·{" "}
+                {phaseLabels[detail.data.session.phase] ?? "Etapa desconhecida"}
+              </p>
+              {detail.data.draft && (
+                <div className="mns-record">
+                  <h3>
+                    {detail.data.draft.title ?? "Rascunho e autoatendimento"}
+                  </h3>
+                  {detail.data.draft.description && (
+                    <p className="mns-user-text">
+                      {detail.data.draft.description}
+                    </p>
+                  )}
+                  <small>
+                    {phaseLabels[detail.data.draft.step] ??
+                      "Etapa desconhecida"}{" "}
+                    · {fmt(detail.data.draft.attachments)} anexos no rascunho
+                  </small>
+                  {detail.data.draft.feedback && (
+                    <p>
+                      Autoatendimento:{" "}
+                      {feedback[detail.data.draft.feedback] ??
+                        "Resultado desconhecido"}
+                    </p>
+                  )}
+                </div>
+              )}
+              {detail.data.submissions.map((item) => (
+                <div className="mns-record" key={item.id}>
+                  <div className="mns-between">
+                    {item.ticketUrl ? (
+                      <a
+                        href={item.ticketUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Chamado #{item.ticketId} no GLPI
+                      </a>
+                    ) : (
+                      <strong>
+                        {item.ticketId
+                          ? "Chamado #" + item.ticketId
+                          : "Submissão " + item.id.slice(0, 8)}
+                      </strong>
+                    )}
+                    <Status state={item.state} />
+                  </div>
+                  <small>
+                    {item.attached} de {item.attachments} anexos confirmados
+                    {item.uncertainAttachments
+                      ? " · " + item.uncertainAttachments + " incertos"
+                      : ""}
+                  </small>
+                </div>
+              ))}
+              <h3>Mensagens recentes</h3>
+              <p className="mns-muted">
+                O conteúdo é exibido conforme a retenção e a proteção de dados
+                da identificação.
+              </p>
+              {!detail.data.messages.items.length && (
+                <p className="mns-empty">Nenhuma mensagem disponível.</p>
+              )}
+              <ol className="mns-conversation">
+                {detail.data.messages.items.map((item) => (
+                  <li className={item.direction} key={item.direction + item.id}>
+                    <div className="mns-between">
+                      <strong>
+                        {item.direction === "inbound"
+                          ? "Colaborador"
+                          : "MNS Suporte"}
+                      </strong>
+                      <time dateTime={item.at}>
+                        {shortDate.format(new Date(item.at))}
+                      </time>
+                    </div>
+                    <p className="mns-user-text">
+                      {item.body ??
+                        (item.type === "text"
+                          ? "Conteúdo indisponível ou protegido"
+                          : (typeLabels[item.type] ?? "Conteúdo indisponível"))}
+                    </p>
+                    <div className="mns-between">
+                      {item.step && (
+                        <small>
+                          {phaseLabels[item.step] ?? "Etapa desconhecida"}
+                        </small>
+                      )}
+                      {item.state && <Status state={item.state} />}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <Pager
+                page={messages}
+                next={detail.data.messages.next}
+                change={(next) =>
+                  void navigate({ search: { ...search, messages: next } })
+                }
+              />
+            </>
+          )}
+        </Panel>
+      </div>
+    </>
+  );
+}

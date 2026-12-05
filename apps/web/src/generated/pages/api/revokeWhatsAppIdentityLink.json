@@ -3,20 +3,25 @@
   "operationId": "revokeWhatsAppIdentityLink",
   "summary": "",
   "description": "Revoke exactly one verified WhatsApp identity using the whatsapp:links:revoke scope. Repeating the same request preserves the original revocation.",
-  "security": [{ "bearerAuth": [] }],
+  "security": [{ "bearerAuth": [] }, { "adminSession": [] }],
   "components": {
     "securitySchemes": {
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT"
+      },
+      "adminSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-mns-admin"
       }
     }
   },
   "method": "POST",
   "path": "/admin/whatsapp/identity-links/{linkId}/revoke",
   "tags": ["WhatsApp webhook"],
-  "authentication": "Bearer access token",
+  "authentication": "Bearer access token or adminSession (apiKey)",
   "parameters": [
     {
       "name": "linkId",

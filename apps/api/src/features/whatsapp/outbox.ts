@@ -5,6 +5,7 @@ import {
   directoryClosureOptedOut,
   readCustomerWindow,
 } from "./closure-preferences.js";
+import { Prisma } from "../../generated/prisma/client.js";
 import type { WhatsAppOutboundState } from "../../generated/prisma/client.js";
 import type { SendReply } from "./graph-client.js";
 import { scopeOf } from "./identity-code.js";
@@ -27,6 +28,8 @@ export async function enqueueWhatsAppReply(
     businessPhoneId: string;
     expiresAt: Date;
     payload: OutboundPayload;
+    supportSessionId?: string;
+    ticketId?: bigint;
   },
   onDuplicate: "validate" | "retain_first" = "validate",
 ): Promise<void> {
@@ -49,6 +52,7 @@ export async function enqueueWhatsAppReply(
   if (
     existing.businessPhoneId !== input.businessPhoneId ||
     existing.expiresAt.getTime() !== input.expiresAt.getTime() ||
+    existing.ticketId !== (input.ticketId ?? null) ||
     !isDeepStrictEqual(existing.payload, input.payload)
   )
     throw new Error("Conflicting WhatsApp reply intent");
@@ -308,6 +312,7 @@ export async function applyWhatsAppDeliveryStatuses(
     state,
     occurredAt,
     errorCode,
+    pricing,
   } of ordered) {
     await store.whatsAppOutboundMessage.updateMany({
       where: {
@@ -331,5 +336,26 @@ export async function applyWhatsAppDeliveryStatuses(
         providerErrorCode: state === "FAILED" ? (errorCode ?? null) : null,
       },
     });
+    if (state === "DELIVERED" || state === "READ") {
+      await store.whatsAppOutboundMessage.updateMany({
+        where: {
+          businessPhoneId,
+          providerMessageId: messageId,
+          ...(callbackId ? { id: callbackId } : {}),
+          OR: [{ deliveredAt: null }, { deliveredAt: { gt: occurredAt } }],
+        },
+        data: { deliveredAt: occurredAt },
+      });
+      if (pricing)
+        await store.whatsAppOutboundMessage.updateMany({
+          where: {
+            businessPhoneId,
+            providerMessageId: messageId,
+            ...(callbackId ? { id: callbackId } : {}),
+            pricing: { equals: Prisma.DbNull },
+          },
+          data: { pricing },
+        });
+    }
   }
 }

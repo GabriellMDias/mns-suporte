@@ -890,6 +890,70 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
       );
     },
 
+    async verifyTicketDraftReference(
+      this: void,
+      ticketId: number,
+      requesterId: number,
+      draftId: string,
+      signal: AbortSignal,
+    ): Promise<"matched" | "not_matched" | "unavailable"> {
+      if (
+        !positiveId(ticketId) ||
+        !positiveId(requesterId) ||
+        !/^[0-9a-f-]{36}$/.test(draftId)
+      )
+        return "not_matched";
+      const budget = AbortSignal.any([signal, AbortSignal.timeout(10000)]);
+      const [ticket, actors] = await Promise.all([
+        run(
+          {
+            path: `Ticket/${ticketId}`,
+            query: new URLSearchParams({ get_hateoas: "false" }),
+          },
+          budget,
+        ),
+        run(
+          {
+            path: `Ticket/${ticketId}/Ticket_User`,
+            query: new URLSearchParams({
+              range: "0-4",
+              get_hateoas: "false",
+              "searchText[users_id]": "^" + requesterId + "$",
+              "searchText[type]": "^1$",
+            }),
+          },
+          budget,
+        ),
+      ]);
+      if (
+        (ticket.kind === "response" && ticket.status === 404) ||
+        (actors.kind === "response" && actors.status === 404)
+      )
+        return "not_matched";
+      if (
+        ticket.kind !== "response" ||
+        ticket.status !== 200 ||
+        actors.kind !== "response" ||
+        ![200, 206].includes(actors.status)
+      )
+        return "unavailable";
+      const owned = isTicketRequester(actors.body, ticketId, requesterId);
+      if (
+        owned === undefined ||
+        !Value.Check(
+          Type.Object({ id: Type.Unknown(), content: Type.String() }),
+          ticket.body,
+        )
+      )
+        return "unavailable";
+      if (!owned || positiveId(ticket.body.id) !== ticketId)
+        return "not_matched";
+      const description = publicText(ticket.body.content.slice(-1200));
+      return description?.split("\n").at(-1) === "Referência MNS: " + draftId
+        ? "matched"
+        : "not_matched";
+    },
+
     async createTicket(
       ticket: Ticket,
       signal?: AbortSignal,

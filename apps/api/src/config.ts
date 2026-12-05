@@ -10,6 +10,11 @@ export const serverConfigSchema = Type.Object(
       Type.Literal("test"),
       Type.Literal("production"),
     ]),
+    adminUsername: Type.Optional(Type.String()),
+    adminPasswordHash: Type.Optional(Type.String()),
+    adminSessionSecret: Type.Optional(Type.String()),
+    adminOrigin: Type.Optional(Type.String()),
+    adminGlpiTicketUrl: Type.Optional(Type.String()),
     releaseId: Type.String({ pattern: "^[A-Za-z0-9._-]{1,128}$" }),
     host: Type.String({ minLength: 1 }),
     port: Type.Integer({ minimum: 0, maximum: 65535 }),
@@ -71,6 +76,78 @@ export const serverConfigSchema = Type.Object(
 
 export type ServerConfig = Readonly<Static<typeof serverConfigSchema>>;
 export type ClientConfig = Readonly<Record<string, never>>;
+export type WhatsAppAdminConfig = Readonly<{
+  username: string;
+  passwordHash: string;
+  sessionSecret: string;
+  origin: string;
+  glpiTicketUrl?: string;
+}>;
+
+export function whatsappAdminFrom(
+  config: ServerConfig,
+): WhatsAppAdminConfig | undefined {
+  const {
+    adminUsername,
+    adminPasswordHash,
+    adminSessionSecret,
+    adminOrigin,
+    adminGlpiTicketUrl,
+  } = config;
+  if (
+    !adminUsername ||
+    !(
+      /^[A-Za-z0-9_.@-]{1,80}$/.test(adminUsername) ||
+      (adminUsername === adminUsername.trim() && normalizeEmail(adminUsername))
+    ) ||
+    !adminPasswordHash ||
+    !/^scrypt:[a-f0-9]{64}:[a-f0-9]{128}$/.test(adminPasswordHash) ||
+    !adminSessionSecret ||
+    !/^[a-f0-9]{64}$/.test(adminSessionSecret) ||
+    !adminOrigin
+  )
+    return;
+  let origin: URL;
+  try {
+    origin = new URL(adminOrigin);
+  } catch {
+    return;
+  }
+  if (
+    origin.origin !== adminOrigin ||
+    (origin.protocol !== "https:" &&
+      !(
+        config.environment !== "production" &&
+        origin.protocol === "http:" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname)
+      ))
+  )
+    return;
+  let glpiTicketUrl: string | undefined;
+  if (adminGlpiTicketUrl) {
+    try {
+      const url = new URL(adminGlpiTicketUrl);
+      if (
+        url.protocol === "https:" &&
+        !url.username &&
+        !url.password &&
+        !url.search &&
+        !url.hash
+      )
+        glpiTicketUrl = url.href;
+    } catch {
+      /* Optional link omitted when invalid. */
+    }
+  }
+  return {
+    username: adminUsername,
+    passwordHash: adminPasswordHash,
+    sessionSecret: adminSessionSecret,
+    origin: origin.origin,
+    glpiTicketUrl,
+  };
+}
+
 export type GlpiConfig = Readonly<{
   apiUrl: string;
   appToken: string;
@@ -119,6 +196,64 @@ type ConfigMetadata = {
 };
 
 export const configReference = Object.freeze([
+  {
+    key: "adminUsername",
+    name: "MNS_ADMIN_USERNAME",
+    type: "account name or email address",
+    required: false,
+    default: "",
+    visibility: "server",
+    classification: "INTERNAL",
+    secret: false,
+    purpose: "Username or email address of the single administrator.",
+  },
+  {
+    key: "adminPasswordHash",
+    name: "MNS_ADMIN_PASSWORD_HASH",
+    type: "scrypt digest",
+    required: false,
+    default: "",
+    visibility: "server",
+    classification: "RESTRICTED",
+    secret: true,
+    purpose:
+      "Administrator password digest generated from the chosen password.",
+  },
+  {
+    key: "adminSessionSecret",
+    name: "MNS_ADMIN_SESSION_SECRET",
+    type: "64 lowercase hexadecimal characters",
+    required: false,
+    default: "",
+    visibility: "server",
+    classification: "RESTRICTED",
+    secret: true,
+    purpose: "Independent HMAC key for administrator session tokens.",
+  },
+  {
+    key: "adminOrigin",
+    name: "MNS_ADMIN_ORIGIN",
+    type: "origin URL",
+    required: false,
+    default: "",
+    visibility: "server",
+    classification: "INTERNAL",
+    secret: false,
+    purpose:
+      "Exact browser origin allowed for administrative requests. HTTPS is required in production.",
+  },
+  {
+    key: "adminGlpiTicketUrl",
+    name: "MNS_ADMIN_GLPI_TICKET_URL",
+    type: "HTTPS URL",
+    required: false,
+    default: "",
+    visibility: "server",
+    classification: "INTERNAL",
+    secret: false,
+    purpose:
+      "Optional GLPI ticket page URL. The application appends the ticket ID as a query parameter.",
+  },
   {
     key: "environment",
     name: "ORION_ENV",
@@ -459,7 +594,7 @@ function readAllowedEmailDomains(value: string): string[] {
   ];
 }
 
-function normalizeSupportContact(value: string): string | undefined {
+export function normalizeSupportContact(value: string): string | undefined {
   const email = normalizeEmail(value);
   if (email) return email;
   try {
@@ -483,6 +618,19 @@ export function parseServerConfig(
   env: Readonly<Record<string, string | undefined>>,
 ): ServerConfig {
   const candidate = {
+    ...(env.MNS_ADMIN_USERNAME
+      ? { adminUsername: env.MNS_ADMIN_USERNAME }
+      : {}),
+    ...(env.MNS_ADMIN_PASSWORD_HASH
+      ? { adminPasswordHash: env.MNS_ADMIN_PASSWORD_HASH }
+      : {}),
+    ...(env.MNS_ADMIN_SESSION_SECRET
+      ? { adminSessionSecret: env.MNS_ADMIN_SESSION_SECRET }
+      : {}),
+    ...(env.MNS_ADMIN_ORIGIN ? { adminOrigin: env.MNS_ADMIN_ORIGIN } : {}),
+    ...(env.MNS_ADMIN_GLPI_TICKET_URL
+      ? { adminGlpiTicketUrl: env.MNS_ADMIN_GLPI_TICKET_URL }
+      : {}),
     environment: env.ORION_ENV,
     releaseId: env.ORION_RELEASE_ID ?? "local",
     host: env.ORION_API_HOST ?? "127.0.0.1",

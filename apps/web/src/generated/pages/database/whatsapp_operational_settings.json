@@ -1,0 +1,97 @@
+{
+  "kind": "database",
+  "name": "whatsapp_operational_settings",
+  "description": "Singleton configuration of supported operational behaviors.",
+  "owner": "WhatsApp web operations",
+  "classification": "INTERNAL",
+  "lifecycle": "Kept while the installation uses the configuration. Protected by revision checks.",
+  "columns": [
+    {
+      "Column": "id",
+      "PostgreSQL type": "integer",
+      "Nullable": "no",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Singleton key.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "support_contact",
+      "PostgreSQL type": "text",
+      "Nullable": "yes",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Operator-configured IT contact shown by the supported bot flows.",
+      "Null meaning": "Use the environment default.",
+      "Unit": "—"
+    },
+    {
+      "Column": "budget",
+      "PostgreSQL type": "numeric(14,6)",
+      "Nullable": "yes",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Monthly informational budget in the configured currency.",
+      "Null meaning": "No budget is configured.",
+      "Unit": "—"
+    },
+    {
+      "Column": "currency",
+      "PostgreSQL type": "text",
+      "Nullable": "no",
+      "Default": "'BRL'::text",
+      "Classification": "INTERNAL",
+      "Meaning": "Account currency used for reference estimates and budget.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "intake_enabled",
+      "PostgreSQL type": "boolean",
+      "Nullable": "no",
+      "Default": "true",
+      "Classification": "INTERNAL",
+      "Meaning": "Allows starting new ticket drafts.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "guidance_enabled",
+      "PostgreSQL type": "boolean",
+      "Nullable": "no",
+      "Default": "true",
+      "Classification": "INTERNAL",
+      "Meaning": "Allows offering new static troubleshooting suggestions.",
+      "Null meaning": "—",
+      "Unit": "—"
+    },
+    {
+      "Column": "revision",
+      "PostgreSQL type": "integer",
+      "Nullable": "no",
+      "Default": "0",
+      "Classification": "INTERNAL",
+      "Meaning": "Monotonic settings revision used for optimistic writes.",
+      "Null meaning": "—",
+      "Unit": "—"
+    }
+  ],
+  "constraints": [
+    {
+      "Object": "admin_budget_positive",
+      "Physical definition": "CHECK ((budget > (0)::numeric))",
+      "Purpose": "Requires a positive amount when configured."
+    },
+    {
+      "Object": "admin_singleton_id",
+      "Physical definition": "CHECK ((id = 1))",
+      "Purpose": "Restricts the table to the first singleton key."
+    },
+    {
+      "Object": "whatsapp_operational_settings_pkey",
+      "Physical definition": "PRIMARY KEY (id)",
+      "Purpose": "Keeps one record per singleton key."
+    }
+  ]
+}

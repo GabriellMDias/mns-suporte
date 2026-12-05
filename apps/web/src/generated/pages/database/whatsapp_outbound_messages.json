@@ -125,6 +125,46 @@
       "Meaning": "Database timestamp when the reply intent was first enqueued.",
       "Null meaning": "—",
       "Unit": "UTC instant"
+    },
+    {
+      "Column": "support_session_id",
+      "PostgreSQL type": "uuid",
+      "Nullable": "yes",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Operational support session associated with this automated reply.",
+      "Null meaning": "The reply has no instrumented support session.",
+      "Unit": "—"
+    },
+    {
+      "Column": "delivered_at",
+      "PostgreSQL type": "timestamp(3) with time zone",
+      "Nullable": "yes",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Earliest observed delivered or read provider timestamp.",
+      "Null meaning": "No instrumented delivery timestamp exists.",
+      "Unit": "—"
+    },
+    {
+      "Column": "pricing",
+      "PostgreSQL type": "jsonb",
+      "Nullable": "yes",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Sanitized PMP attributes from a delivered/read notification. Stores a known market only.",
+      "Null meaning": "No supported provider classification was observed.",
+      "Unit": "—"
+    },
+    {
+      "Column": "ticket_id",
+      "PostgreSQL type": "bigint",
+      "Nullable": "yes",
+      "Default": "—",
+      "Classification": "RESTRICTED",
+      "Meaning": "Exact GLPI ticket associated with this specific reply intent.",
+      "Null meaning": "No explicit ticket association was recorded for the intent.",
+      "Unit": "—"
     }
   ],
   "constraints": [
@@ -139,6 +179,16 @@
       "Purpose": "Prevents another reply intent with the same durable identifier."
     },
     {
+      "Object": "whatsapp_outbound_messages_created_idx",
+      "Physical definition": "CREATE INDEX whatsapp_outbound_messages_created_idx ON public.whatsapp_outbound_messages USING btree (business_phone_id, created_at)",
+      "Purpose": "Supports period monitoring by business number."
+    },
+    {
+      "Object": "whatsapp_outbound_messages_delivered_idx",
+      "Physical definition": "CREATE INDEX whatsapp_outbound_messages_delivered_idx ON public.whatsapp_outbound_messages USING btree (business_phone_id, delivered_at)",
+      "Purpose": "Supports date-scoped billing estimates."
+    },
+    {
       "Object": "whatsapp_outbound_messages_dispatch_idx",
       "Physical definition": "CREATE INDEX whatsapp_outbound_messages_dispatch_idx ON public.whatsapp_outbound_messages USING btree (business_phone_id, state, available_at)",
       "Purpose": "Supports finding due messages for a configured sender and tracking current states."
@@ -147,6 +197,11 @@
       "Object": "whatsapp_outbound_messages_provider_key",
       "Physical definition": "CREATE UNIQUE INDEX whatsapp_outbound_messages_provider_key ON public.whatsapp_outbound_messages USING btree (business_phone_id, provider_message_id)",
       "Purpose": "Correlates delivery by provider message ID within one business phone number and prevents conflicting associations."
+    },
+    {
+      "Object": "whatsapp_outbound_messages_session_idx",
+      "Physical definition": "CREATE INDEX whatsapp_outbound_messages_session_idx ON public.whatsapp_outbound_messages USING btree (support_session_id, created_at)",
+      "Purpose": "Supports retained transcript pagination."
     }
   ]
 }

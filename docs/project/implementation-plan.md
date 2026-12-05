@@ -48,3 +48,7 @@ The V1 denominator is the number of rows in [V1 work](#v1-work). Count a row as 
 - PJ-04 remains outside V1. The web shell already provides the local documentation portal and is available for a future operator interface.
 - PJ-05 is split across PJ-10 and PJ-16. Corporate email verification is the V1 identity mechanism, with deployment work verified independently.
 - Post-V1 candidates include supplementing tickets over WhatsApp, known incident notices, an editorial knowledge base, and optional AI guidance and summarization. The [AI extension boundary](product-scope.md#ai-extension) governs that work. These items are outside the V1 progress denominator.
+
+## Web operations
+
+The [web operations plan](web-operations-plan.md) tracks administrative sessions, the product interface, operational monitoring, delivery recovery, pricing, and settings.

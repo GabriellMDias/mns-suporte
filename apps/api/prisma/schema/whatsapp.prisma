@@ -5,6 +5,8 @@ model WhatsAppInboundMessage {
   senderPhone      String?  @map("sender_phone")
   occurredAt       DateTime @map("occurred_at") @db.Timestamptz(3)
   receivedAt       DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+  supportSessionId String? @map("support_session_id") @db.Uuid
+  supportStep String? @map("support_step")
   content                     Json
   conversationProcessedAt     DateTime?                  @map("conversation_processed_at") @db.Timestamptz(3)
   conversationAction          WhatsAppConversationAction? @map("conversation_action")
@@ -14,6 +16,8 @@ model WhatsAppInboundMessage {
 
   @@index([businessPhoneId, conversationProcessedAt, receivedAt, occurredAt, messageId], map: "whatsapp_inbound_messages_conversation_idx")
 
+  @@index([supportSessionId, receivedAt], map: "whatsapp_inbound_messages_session_idx")
+  @@index([businessPhoneId, receivedAt], map: "whatsapp_inbound_messages_received_idx")
   @@map("whatsapp_inbound_messages")
 }
 
@@ -39,6 +43,10 @@ model WhatsAppOutboundMessage {
   id                String                @id(map: "whatsapp_outbound_messages_pkey") @db.Uuid
   businessPhoneId   String                @map("business_phone_id")
   payload           Json
+  supportSessionId String? @map("support_session_id") @db.Uuid
+  ticketId BigInt? @map("ticket_id")
+  deliveredAt DateTime? @map("delivered_at") @db.Timestamptz(3)
+  pricing Json?
   state             WhatsAppOutboundState @default(PENDING)
   expiresAt         DateTime              @map("expires_at") @db.Timestamptz(3)
   availableAt       DateTime              @default(now()) @map("available_at") @db.Timestamptz(3)
@@ -51,5 +59,8 @@ model WhatsAppOutboundMessage {
 
   @@unique([businessPhoneId, providerMessageId], map: "whatsapp_outbound_messages_provider_key")
   @@index([businessPhoneId, state, availableAt], map: "whatsapp_outbound_messages_dispatch_idx")
+  @@index([supportSessionId, createdAt], map: "whatsapp_outbound_messages_session_idx")
+  @@index([businessPhoneId, createdAt], map: "whatsapp_outbound_messages_created_idx")
+  @@index([businessPhoneId, deliveredAt], map: "whatsapp_outbound_messages_delivered_idx")
   @@map("whatsapp_outbound_messages")
 }

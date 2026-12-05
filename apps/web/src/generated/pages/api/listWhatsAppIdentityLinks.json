@@ -3,20 +3,25 @@
   "operationId": "listWhatsAppIdentityLinks",
   "summary": "",
   "description": "List one GLPI user's WhatsApp identities with masked phone suffixes using the whatsapp:links:read scope.",
-  "security": [{ "bearerAuth": [] }],
+  "security": [{ "bearerAuth": [] }, { "adminSession": [] }],
   "components": {
     "securitySchemes": {
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT"
+      },
+      "adminSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-mns-admin"
       }
     }
   },
   "method": "GET",
   "path": "/admin/whatsapp/identity-links",
   "tags": ["WhatsApp webhook"],
-  "authentication": "Bearer access token",
+  "authentication": "Bearer access token or adminSession (apiKey)",
   "parameters": [
     {
       "name": "glpiUserId",

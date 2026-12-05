@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
 import type { paths } from "@mns-suporte/sdk";
-import { apiClient, ApiFailure, unwrap } from "../../api-client.js";
+import { apiClient, ApiFailure } from "../../api-client.js";
 import { Button, TextField } from "../../components.js";
+import { adminData, adminKey, shortDate } from "../admin/shared.js";
 import "./identity-links.css";
 
 const route = getRouteApi("/ti/vinculos");
-const linksKey = ["whatsapp-identity-links"] as const;
+const linksKey = [...adminKey, "identity-links"] as const;
 type LinkRecord =
   paths["/admin/whatsapp/identity-links"]["get"]["responses"][200]["content"]["application/json"]["items"][number];
 const statusLabels = {
@@ -15,15 +17,11 @@ const statusLabels = {
   expired: "Expirado",
   revoked: "Revogado",
 } as const;
-const formatter = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
 
 function readFailure(error: unknown) {
   if (!(error instanceof ApiFailure))
     return "Não foi possível consultar os vínculos.";
-  if (error.status === 401) return "O token está inválido ou expirado.";
+  if (error.status === 401) return "Sua sessão expirou.";
   if (error.status === 403)
     return "Seu acesso não permite consultar os vínculos.";
   if (error.status === 503) return "A autenticação da TI está indisponível.";
@@ -34,76 +32,20 @@ function revokeFailure(error: unknown) {
   if (error instanceof ApiFailure && error.status === 403)
     return "Seu acesso não permite revogar vínculos.";
   if (error instanceof ApiFailure && error.status === 401)
-    return "O token está inválido ou expirado.";
+    return "Sua sessão expirou.";
   return "Consulte a lista atual antes de tentar revogar novamente.";
 }
 
 export function IdentityLinksPage() {
-  const client = useQueryClient();
   const { glpiUserId, after } = route.useSearch();
-  const [token, setToken] = useState("");
-  const [pendingToken, setPendingToken] = useState("");
-  const [sessionVersion, setSessionVersion] = useState(0);
-
-  useEffect(
-    () => () => {
-      client.removeQueries({ queryKey: linksKey });
-    },
-    [client],
-  );
-
-  function changeToken(value: string) {
-    setToken(value);
-    setSessionVersion((version) => version + 1);
-    client.removeQueries({ queryKey: linksKey });
-  }
-
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <h1>Vínculos de WhatsApp</h1>
-          <p>
-            Consulte os números verificados por usuário do GLPI e revogue um
-            vínculo quando necessário.
-          </p>
-        </div>
+      <div className="mns-heading">
+        <h1>Vínculos de WhatsApp</h1>
+        <Link to="/configuracoes">Voltar a configurações</Link>
       </div>
-      <form
-        className="panel identity-links-panel identity-links-search"
-        aria-label="Acesso da TI"
-        onSubmit={(event) => {
-          event.preventDefault();
-          changeToken(pendingToken.trim());
-          setPendingToken("");
-        }}
-      >
-        <TextField
-          type="password"
-          label="Token de acesso da TI"
-          autoComplete="off"
-          value={pendingToken}
-          onChange={(event) => setPendingToken(event.target.value)}
-        />
-        <Button type="submit" disabled={!pendingToken.trim()}>
-          Usar token
-        </Button>
-        {token && (
-          <Button
-            onClick={() => {
-              changeToken("");
-              setPendingToken("");
-            }}
-          >
-            Encerrar acesso
-          </Button>
-        )}
-      </form>
       <LinkSession
-        key={
-          sessionVersion + ":" + String(glpiUserId ?? "") + ":" + (after ?? "")
-        }
-        token={token.trim()}
+        key={String(glpiUserId ?? "") + ":" + (after ?? "")}
         glpiUserId={glpiUserId}
         after={after}
       />
@@ -112,11 +54,9 @@ export function IdentityLinksPage() {
 }
 
 function LinkSession({
-  token,
   glpiUserId,
   after,
 }: {
-  token: string;
   glpiUserId?: number;
   after?: string;
 }) {
@@ -128,10 +68,10 @@ function LinkSession({
   const key = [...linksKey, glpiUserId, after] as const;
   const list = useQuery({
     queryKey: key,
-    enabled: !!token && glpiUserId !== undefined,
+    enabled: glpiUserId !== undefined,
     queryFn: async ({ signal }) =>
-      unwrap(
-        await apiClient(token).GET("/admin/whatsapp/identity-links", {
+      adminData(
+        await apiClient().GET("/admin/whatsapp/identity-links", {
           params: { query: { glpiUserId: glpiUserId!, after } },
           signal,
         }),
@@ -139,8 +79,8 @@ function LinkSession({
   });
   const revoke = useMutation({
     mutationFn: async (linkId: string) =>
-      unwrap(
-        await apiClient(token).POST(
+      adminData(
+        await apiClient().POST(
           "/admin/whatsapp/identity-links/{linkId}/revoke",
           {
             params: { path: { linkId } },
@@ -154,7 +94,7 @@ function LinkSession({
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const id = Number(input);
-    if (!token || !Number.isSafeInteger(id) || id < 1) return;
+    if (!Number.isSafeInteger(id) || id < 1) return;
     setFeedback("");
     if (glpiUserId === id && !after) void list.refetch();
     else void navigate({ search: { glpiUserId: id } });
@@ -177,7 +117,7 @@ function LinkSession({
   return (
     <>
       <form
-        className="panel identity-links-panel identity-links-search"
+        className="mns-panel identity-links-panel identity-links-search"
         onSubmit={search}
       >
         <TextField
@@ -192,16 +132,14 @@ function LinkSession({
           type="submit"
           variant="primary"
           pending={list.isFetching}
-          disabled={
-            !token || !Number.isSafeInteger(id) || id < 1 || revoke.isPending
-          }
+          disabled={!Number.isSafeInteger(id) || id < 1 || revoke.isPending}
         >
           Consultar
         </Button>
       </form>
-      {token && glpiUserId !== undefined && (
+      {glpiUserId !== undefined && (
         <section
-          className="panel identity-links-panel"
+          className="mns-panel identity-links-panel"
           aria-labelledby="identity-results"
         >
           <h2 id="identity-results">Vínculos do usuário {glpiUserId}</h2>
@@ -225,7 +163,12 @@ function LinkSession({
             <p className="empty-state">Nenhum vínculo encontrado.</p>
           )}
           {page && page.items.length > 0 && (
-            <div className="identity-table-wrap">
+            <div
+              className="identity-table-wrap"
+              role="region"
+              aria-label="Tabela de vínculos"
+              tabIndex={0}
+            >
               <table>
                 <thead>
                   <tr>
@@ -248,8 +191,8 @@ function LinkSession({
                         </span>
                       </th>
                       <td>{statusLabels[link.status]}</td>
-                      <td>{formatter.format(new Date(link.verifiedAt))}</td>
-                      <td>{formatter.format(new Date(link.expiresAt))}</td>
+                      <td>{shortDate.format(new Date(link.verifiedAt))}</td>
+                      <td>{shortDate.format(new Date(link.expiresAt))}</td>
                       <td>
                         {link.status === "active" ? (
                           <Button

@@ -127,7 +127,14 @@ export async function generateOpenApi(
       operationId: operation.operationId,
       description: operation.description,
       tags: [tag],
-      ...(authenticated ? { security: [{ bearerAuth: [] }] } : {}),
+      ...(authenticated || operation.adminSession
+        ? {
+            security: [
+              ...(authenticated ? [{ bearerAuth: [] }] : []),
+              ...(operation.adminSession ? [{ adminSession: [] }] : []),
+            ],
+          }
+        : {}),
       parameters,
       ...(schema.body
         ? {
@@ -154,10 +161,22 @@ export async function generateOpenApi(
         info: { title: `${await projectName()} API`, version: "1.0.0" },
         servers: [{ url: "/" }],
         paths,
-        ...(operations.some(({ authenticated }) => authenticated)
+        ...(operations.some(
+          ({ authenticated, operation }) =>
+            authenticated || operation.adminSession,
+        )
           ? {
               components: {
                 securitySchemes: {
+                  ...(operations.some(({ operation }) => operation.adminSession)
+                    ? {
+                        adminSession: {
+                          type: "apiKey",
+                          in: "cookie",
+                          name: "__Host-mns-admin",
+                        },
+                      }
+                    : {}),
                   bearerAuth: {
                     type: "http",
                     scheme: "bearer",

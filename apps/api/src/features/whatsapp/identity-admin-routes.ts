@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { Type } from "typebox";
+import { adminActor, type AdminSession } from "./admin/session.js";
 import type { AccessTokenVerifier } from "../../authentication.js";
 import type { Database } from "../../database.js";
 import {
@@ -55,6 +56,7 @@ export const identityAdminOperations = [
     url: root,
     operationId: "listWhatsAppIdentityLinks",
     authenticated: true,
+    adminSession: true,
     description:
       "List one GLPI user's WhatsApp identities with masked phone suffixes using the whatsapp:links:read scope.",
     schema: {
@@ -90,6 +92,7 @@ export const identityAdminOperations = [
     url: root + "/:linkId/revoke",
     operationId: "revokeWhatsAppIdentityLink",
     authenticated: true,
+    adminSession: true,
     description:
       "Revoke exactly one verified WhatsApp identity using the whatsapp:links:revoke scope. Repeating the same request preserves the original revocation.",
     schema: {
@@ -117,6 +120,7 @@ export function registerIdentityAdministration(
   app: AppInstance,
   store: Database,
   verifier: AccessTokenVerifier | undefined,
+  sessions: AdminSession,
 ) {
   const [list, revoke] = identityAdminOperations;
   const authorize = async (
@@ -125,6 +129,15 @@ export function registerIdentityAdministration(
     scope: string,
   ) => {
     reply.header("Cache-Control", "no-store");
+    if (!request.headers.authorization && sessions.configured) {
+      if (request.method !== "GET" && !sessions.trustedOrigin(request)) {
+        failure(request, reply, "WHATSAPP_IDENTITY_ADMIN_FORBIDDEN");
+        return null;
+      }
+      if (await sessions.verify(request)) return { id: adminActor };
+      failure(request, reply, "AUTHENTICATION_REQUIRED");
+      return null;
+    }
     if (!verifier) {
       failure(request, reply, "SERVICE_UNAVAILABLE");
       return null;

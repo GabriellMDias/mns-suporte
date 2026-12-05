@@ -235,6 +235,26 @@
       "Meaning": "Last notified GLPI status, processed follow-up ID and observed closure time for the ticket activity watch.",
       "Null meaning": "The legacy closure watch has no activity baseline yet.",
       "Unit": "—"
+    },
+    {
+      "Column": "support_session_id",
+      "PostgreSQL type": "uuid",
+      "Nullable": "yes",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Support session associated with a confirmed draft.",
+      "Null meaning": "The draft submission predates instrumented support sessions.",
+      "Unit": "—"
+    },
+    {
+      "Column": "opened_at",
+      "PostgreSQL type": "timestamp(3) with time zone",
+      "Nullable": "yes",
+      "Default": "—",
+      "Classification": "INTERNAL",
+      "Meaning": "Time when the API committed confirmation of GLPI ticket creation.",
+      "Null meaning": "The confirmation is missing or predates instrumentation.",
+      "Unit": "—"
     }
   ],
   "constraints": [
@@ -262,6 +282,16 @@
       "Object": "whatsapp_ticket_submissions_dispatch_idx",
       "Physical definition": "CREATE INDEX whatsapp_ticket_submissions_dispatch_idx ON public.whatsapp_ticket_submissions USING btree (business_phone_id, state, available_at, draft_id)",
       "Purpose": "Finds eligible jobs for one Meta business phone number."
+    },
+    {
+      "Object": "whatsapp_ticket_submissions_opened_idx",
+      "Physical definition": "CREATE INDEX whatsapp_ticket_submissions_opened_idx ON public.whatsapp_ticket_submissions USING btree (business_phone_id, opened_at)",
+      "Purpose": "Supports period metrics for confirmed ticket creation."
+    },
+    {
+      "Object": "whatsapp_ticket_submissions_session_idx",
+      "Physical definition": "CREATE INDEX whatsapp_ticket_submissions_session_idx ON public.whatsapp_ticket_submissions USING btree (support_session_id)",
+      "Purpose": "Joins GLPI ticket and attachment status to an instrumented support session."
     }
   ]
 }

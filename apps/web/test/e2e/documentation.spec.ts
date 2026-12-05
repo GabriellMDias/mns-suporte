@@ -110,11 +110,11 @@ test("the application shell presents the project identity and documentation", as
 }) => {
   await page.goto(webUrl());
   await expect(
-    page.getByRole("heading", { level: 1, name: projectName, exact: true }),
+    page.getByRole("heading", { level: 1, name: "Acesso administrativo" }),
   ).toBeVisible();
   await expect(page).toHaveTitle(projectName);
-  await expect(page.locator(".brand")).toContainText(projectName);
-  const applicationMark = page.locator(".brand img");
+  await expect(page.locator(".mns-brand")).toContainText(projectName);
+  const applicationMark = page.locator(".mns-brand img");
   await expect(applicationMark).toBeVisible();
   await expect(applicationMark).toHaveJSProperty("complete", true);
   expect(
@@ -122,9 +122,7 @@ test("the application shell presents the project identity and documentation", as
       (image: HTMLImageElement) => image.naturalWidth,
     ),
   ).toBeGreaterThan(0);
-  await page
-    .getByRole("link", { name: "Read the living documentation" })
-    .click();
+  await page.goto(webUrl() + "/docs");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     overviewTitle,
   );
@@ -134,11 +132,11 @@ test("the application shell presents the project identity and documentation", as
   await expect(page).toHaveURL(
     (url) =>
       url.origin === new URL(webUrl()).origin &&
-      url.pathname === "/" &&
+      url.pathname === "/entrar" &&
       !url.search,
   );
   await expect(
-    page.getByRole("heading", { level: 1, name: projectName, exact: true }),
+    page.getByRole("heading", { level: 1, name: "Acesso administrativo" }),
   ).toBeVisible();
 });
 

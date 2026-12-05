@@ -262,9 +262,10 @@ function intake(
 function reviewAfterDescription(
   draft: Draft,
   noticesEnabled: boolean,
+  guidanceEnabled: boolean,
 ): ConversationMove {
   const guidanceId =
-    draft.editing || draft.guidanceId
+    !guidanceEnabled || draft.editing || draft.guidanceId
       ? undefined
       : selectGuidance(draft.description);
   return guidanceId
@@ -282,6 +283,7 @@ function routeDraft(
   command: string | undefined,
   now: Date,
   noticesEnabled: boolean,
+  guidanceEnabled: boolean,
 ): ConversationMove {
   const show = (draft: Draft, reply?: Reply) =>
     intake(draft, reply, noticesEnabled);
@@ -386,6 +388,7 @@ function routeDraft(
         ? reviewAfterDescription(
             { ...draft, revision: draft.revision + 1 },
             noticesEnabled,
+            guidanceEnabled,
           )
         : show(draft);
     case "title": {
@@ -397,7 +400,7 @@ function routeDraft(
         return show(draft, text("Envie um título de até 120 caracteres."));
       const updated = { ...draft, title: value, revision: draft.revision + 1 };
       return draft.description
-        ? reviewAfterDescription(updated, noticesEnabled)
+        ? reviewAfterDescription(updated, noticesEnabled, guidanceEnabled)
         : show({ ...updated, step: "description" });
     }
     case "description": {
@@ -418,6 +421,7 @@ function routeDraft(
           description: value,
         },
         noticesEnabled,
+        guidanceEnabled,
       );
     }
   }
@@ -524,6 +528,8 @@ export function routeConversation(
     draftId: string;
     now: Date;
     noticesEnabled?: boolean;
+    intakeEnabled?: boolean;
+    guidanceEnabled?: boolean;
   },
 ): ConversationMove {
   const raw = input.type === "text" ? input.body.trim().toLowerCase() : "";
@@ -533,7 +539,13 @@ export function routeConversation(
       : Object.hasOwn(aliases, raw)
         ? aliases[raw]
         : undefined;
-  const { userId, supportContact, noticesEnabled = true } = context;
+  const {
+    userId,
+    supportContact,
+    noticesEnabled = true,
+    intakeEnabled = true,
+    guidanceEnabled = true,
+  } = context;
   if (command === "closure:disable") {
     if (userId === undefined)
       return {
@@ -597,6 +609,21 @@ export function routeConversation(
     };
   if (readTicketQuery(input, state.phase === "menu"))
     return { state: currentState, action: "query_tickets" };
+  const opensTicket =
+    command === "menu:open" || (raw === "1" && state.phase === "menu");
+  if (
+    !intakeEnabled &&
+    ((!draft && opensTicket) ||
+      (draft?.uncertainSubmission && command === "draft:new"))
+  )
+    return {
+      state: currentState,
+      reply: text(
+        "A abertura de novos chamados está temporariamente pausada. Fale com a TI por " +
+          supportContact +
+          ".",
+      ),
+    };
   if (draft?.uncertainSubmission) {
     if (command !== "draft:new") return uncertainTicket(draft, supportContact);
     return intake({
@@ -632,7 +659,14 @@ export function routeConversation(
       state.phase === "intake" &&
       command === "menu:open"
     )
-      return routeDraft(draft, input, command, context.now, noticesEnabled);
+      return routeDraft(
+        draft,
+        input,
+        command,
+        context.now,
+        noticesEnabled,
+        guidanceEnabled,
+      );
     return intake(
       draft ?? {
         id: context.draftId,
@@ -647,7 +681,14 @@ export function routeConversation(
     );
   }
   if (state.phase === "intake" && draft)
-    return routeDraft(draft, input, command, context.now, noticesEnabled);
+    return routeDraft(
+      draft,
+      input,
+      command,
+      context.now,
+      noticesEnabled,
+      guidanceEnabled,
+    );
   return { state: menuState, reply: menu };
 }
 

@@ -2,7 +2,7 @@
 
 [Setup](../../docs/setup.md) · [API principles](../../docs/api/principles.md) · [OpenAPI](../../docs/generated/api/openapi.json) · [Validation](../../docs/validation.md)
 
-The Fastify API runtime provides configuration, structured logging and tracing, health/lifecycle behavior, the public error envelope, optional PostgreSQL access through Prisma, and optional bearer access-token verification. Product capabilities are [modules](#modules) composed in [`src/modules.ts`](src/modules.ts). The [web application](../web/README.md) consumes the generated API contract through the workspace SDK package (`packages/sdk`). The API verifies access tokens; it does not implement login, passwords, refresh tokens, or provider-specific sessions.
+The Fastify API runtime provides configuration, structured logging and tracing, health/lifecycle behavior, the public error envelope, optional PostgreSQL access through Prisma, and optional bearer access-token verification. Product capabilities are [modules](#modules) composed in [`src/modules.ts`](src/modules.ts). The [web application](../web/README.md) consumes the generated API contract through the workspace SDK package (`packages/sdk`). The foundation verifies JWT access tokens. The product also composes a [same-origin operator console session](../../docs/runbooks/web-operations.md) for a single account.
 
 ## Find the owning implementation
 
@@ -80,7 +80,7 @@ Employees can verify several WhatsApp accounts against the same GLPI user. Each 
 
 After successful email-code verification, the worker can add the signed Brazilian sender number to that GLPI user's contact record. It searches for conflicts, reads the current record, and, if the number is absent, fills the first empty field in the order `mobile`, `phone2`, and `phone` using the international format. Only the selected field is sent to GLPI. The integration needs permission to update that user record. The worker verifies the result by reading the record again and does not repeat an uncertain write. A conflict, filled fields, missing sender phone or unconfirmed write leaves the local link usable and directs the employee to IT. GLPI's v1 endpoint supplies no atomic empty-field precondition against concurrent external edits. Revoking a WhatsApp link leaves directory contact details available for manual review.
 
-The IT panel lists current links by GLPI user ID and revokes one link at a time. The JWT issuer must grant `whatsapp:links:read` for lookup and `whatsapp:links:revoke` for revocation. The routes return 503 while bearer verification is unconfigured. Expose these routes through the authorized internal ingress. The Meta callback continues to use webhook authentication.
+The IT panel lists links by GLPI user ID and revokes one link at a time using the same-origin administrator session. Bearer API callers still require the verified `whatsapp:links:read` scope for lookup and `whatsapp:links:revoke` for revocation. Expose these routes through the authorized internal ingress. The Meta callback uses its independent webhook authentication.
 
 Revocation records the operator in the current link, invalidates the pending WhatsApp verification challenge and withdraws the sender's ticket-notice grant. Authorization checks reject the revoked link for new work and protected outgoing messages. Work already sent to a provider can still complete. A new mailbox verification issues a different administrative link ID. For employee offboarding, disable corporate mailbox and GLPI access to prevent re-verification.
 

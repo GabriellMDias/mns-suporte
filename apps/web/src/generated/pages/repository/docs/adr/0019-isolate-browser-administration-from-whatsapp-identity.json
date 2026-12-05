@@ -1,0 +1,28 @@
+{
+  "kind": "repository",
+  "source": "docs/adr/0019-isolate-browser-administration-from-whatsapp-identity.md",
+  "title": "ADR-0019: Isolate Browser Administration from WhatsApp Identity",
+  "html": "<p><strong>Status:</strong> proposed</p>\n<p><strong>Date:</strong> 2026-12-04</p>\n<h2 id=\"context\">Context</h2>\n<p>This derived product needs one operator account for a same-origin internal\nconsole. GLPI requester identity identifies employees in the WhatsApp workflow.\nThe foundation's optional JWT integration already protects machine-readable\nlink operations using issuer-granted scopes.</p>\n<h2 id=\"decision\">Decision</h2>\n<p>The product will use an independently configured administrator account and\nopaque PostgreSQL-backed browser sessions for console routes. Store only a keyed\ntoken digest and expiry. Cookie operations require the configured browser origin\nfor unsafe methods. Existing JWT consumers continue through their original\nverification and scope checks on the link operations.</p>\n<h2 id=\"rationale\">Rationale</h2>\n<p>A session table supports immediate logout, expiration and consistent behavior\nacross replicas. Separate credentials keep browser access independent of\nemployee verification. Missing console credentials leave the WhatsApp module\nand its integrations available.</p>\n<h2 id=\"alternatives-considered\">Alternatives Considered</h2>\n<h3 id=\"require-a-corporate-oidc-provider-for-the-browser\">Require a corporate OIDC provider for the browser</h3>\n<p>The foundation already supports JWT validation, but a browser sign-in provider\nis outside this product increment. The scoped bearer boundary remains available\nfor existing issuer integrations independently of the new browser account.</p>\n<h2 id=\"consequences\">Consequences</h2>\n<ul>\n<li>Production requires HTTPS on the same browser origin and a separately managed\nusername, scrypt digest and session key.</li>\n<li>One account has one shared login-attempt budget and one stable audit actor.</li>\n<li>Changing the credentials or session signing key invalidates existing cookies.</li>\n<li>The existing inbox, outbound workers and GLPI requester checks retain their\nauthentication sources.</li>\n</ul>\n<h2 id=\"references\">References</h2>\n<ul>\n<li><a href=\"/docs/repository/docs/adr/0012-verify-jwt-access-tokens-at-the-first-api-boundary\">Foundation JWT boundary</a></li>\n<li><a href=\"/docs/repository/docs/runbooks/web-operations\">Web operations deployment and data definitions</a></li>\n</ul>\n",
+  "headings": [
+    {
+      "id": "adr-0019-isolate-browser-administration-from-whatsapp-identity",
+      "text": "ADR-0019: Isolate Browser Administration from WhatsApp Identity",
+      "level": 1
+    },
+    { "id": "context", "text": "Context", "level": 2 },
+    { "id": "decision", "text": "Decision", "level": 2 },
+    { "id": "rationale", "text": "Rationale", "level": 2 },
+    {
+      "id": "alternatives-considered",
+      "text": "Alternatives Considered",
+      "level": 2
+    },
+    {
+      "id": "require-a-corporate-oidc-provider-for-the-browser",
+      "text": "Require a corporate OIDC provider for the browser",
+      "level": 3
+    },
+    { "id": "consequences", "text": "Consequences", "level": 2 },
+    { "id": "references", "text": "References", "level": 2 }
+  ]
+}
