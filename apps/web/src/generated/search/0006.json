@@ -1,5 +1,365 @@
 [
   {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Dependency grouping",
+    "anchor": "dependency-grouping",
+    "text": "Dependency grouping\nRelated dependency families may be grouped when they are expected to evolve together.\nExamples may include ecosystems such as:\nReact ecosystem\nTanStack ecosystem\nPrisma ecosystem\nOpenTelemetry ecosystem\nFastify ecosystem\nVitest ecosystem\nPlaywright ecosystem\n\nGrouping should reduce update noise without creating large unrelated upgrade pull requests.\nA generic \"update every dependency\" mega-group will not be the default.\nThe objective is:\ncoherent upgrade units\n\nrather than:\nminimum possible number of pull requests\n\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Major dependency upgrades",
+    "anchor": "major-dependency-upgrades",
+    "text": "Major dependency upgrades\nMajor-version upgrades require deliberate review.\nRenovate should expose pending major upgrades and may require Dependency Dashboard approval before opening selected major-upgrade pull requests when that improves signal.\nA major version must not be ignored indefinitely merely to keep automation quiet.\nMajor upgrades should remain visible even when they are intentionally deferred.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Dependency automerge",
+    "anchor": "dependency-automerge",
+    "text": "Dependency automerge\nAutomatic merging of dependency updates will be **disabled by default initially**.\nPassing CI is necessary but does not prove that every dependency change is semantically harmless.\nSelective automerge may later be enabled for explicitly identified low-risk dependency classes when sufficient repository experience demonstrates that doing so is safe.\nExamples might eventually include narrowly scoped patch updates to development-only tooling.\nThere will be no blanket:\npatch update\n    → automerge\n\nrule initially.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Lockfile maintenance",
+    "anchor": "lockfile-maintenance",
+    "text": "Lockfile maintenance\nAutomated dependency updates must keep the shared pnpm lockfile synchronized with package manifests.\nThe lockfile remains committed repository state.\nDependency automation must not create manifest changes without the corresponding deterministic lockfile update.\nPeriodic lockfile maintenance may be enabled if it produces concrete value.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Dependency security alerts",
+    "anchor": "dependency-security-alerts",
+    "text": "Dependency security alerts\nOrion will enable GitHub's dependency graph and **Dependabot vulnerability alerts** where supported.\nThis use of Dependabot is distinct from Dependabot version-update automation.\nThe responsibility split is:\nRenovate\n    → routine/version dependency updates\n\nDependabot alerts / GitHub advisory data\n    → vulnerability visibility\n\nSecurity findings should result in explicit remediation, acceptance, or documented exception rather than being silently ignored.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Dependency review",
+    "anchor": "dependency-review",
+    "text": "Dependency review\nWhere the repository's GitHub feature entitlement supports it, Orion will enable the GitHub dependency review capability for pull requests.\nDependency review should prevent newly introduced vulnerable dependencies from entering unnoticed.\nThe initial enforcement threshold should block newly introduced vulnerabilities rated **high or critical**, unless an explicitly reviewed exception exists.\nThe policy may become stricter for applications with higher risk or regulatory requirements.\nDependency review is an additional guardrail and does not replace repository tests or dependency update automation.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Static security analysis",
+    "anchor": "static-security-analysis",
+    "text": "Static security analysis\nWhere available for the repository, Orion will enable **GitHub CodeQL for JavaScript and TypeScript security analysis**.\nCode scanning should be represented by repository-visible configuration when customization is required.\nThe initial objective is to detect actionable security defects without making a paid GitHub security product a mandatory dependency of the Orion architecture.\nIf CodeQL is unavailable for a particular private repository, the absence of that GitHub entitlement does not invalidate the Orion foundation.\nA different SAST implementation may be introduced when the risk profile of that application requires one.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Secret scanning and push protection",
+    "anchor": "secret-scanning-and-push-protection",
+    "text": "Secret scanning and push protection\nGitHub secret scanning and push protection should be enabled where available.\nThese capabilities complement Orion's existing secrets-management policies by detecting common credentials committed to repository history or preventing supported secrets from being pushed.\nThey do not eliminate the need to:\navoid committing secrets;\nrotate exposed credentials;\nscope credentials narrowly;\nuse environment or secret-management systems appropriately.\nA secret that reaches Git history must be treated as potentially exposed even if the commit is later removed.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Dependency audit commands",
+    "anchor": "dependency-audit-commands",
+    "text": "Dependency audit commands\nPackage-manager vulnerability-audit commands may be used for diagnostics or additional automation.\nThey will not initially serve as Orion's sole security gate.\nSecurity decisions should combine:\ndependency advisory visibility;\ndependency review when available;\nautomated remediation;\ntests;\napplication-specific risk assessment.\nThis avoids making one advisory command the complete definition of dependency security.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "License policy",
+    "anchor": "license-policy",
+    "text": "License policy\nThis ADR does not establish a global dependency-license allowlist or denylist.\nAcceptable licensing depends on how a specific Orion-based product is:\ndistributed;\nsold;\nembedded;\nhosted;\nmodified.\nLicense enforcement should be added when the product's legal/distribution model establishes the required policy.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "CI-generated modifications",
+    "anchor": "ci-generated-modifications",
+    "text": "CI-generated modifications\nRequired validation workflows must not silently modify tracked source files to make CI pass.\nThis preserves ADR-0003's distinction between:\nvalidation\n    → check\n\nfixing\n    → explicit developer action\n\nCI may generate temporary artifacts for validation, but source corrections belong in a committed change.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Reusable workflows and custom Actions",
+    "anchor": "reusable-workflows-and-custom-actions",
+    "text": "Reusable workflows and custom Actions\nOrion will not introduce reusable workflows, custom Actions, or a CI abstraction framework merely to make the initial workflow appear generic.\nThe initial workflow should remain understandable directly from the repository.\nReusable CI abstractions may be introduced when genuine duplication exists across:\nmultiple workflows;\nmultiple repositories;\nmultiple release pipelines.\nComplexity must provide measurable maintenance value.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Continuous delivery",
+    "anchor": "continuous-delivery",
+    "text": "Continuous delivery\nThis ADR establishes **continuous integration**, not a global continuous-delivery strategy.\nSuccessful CI means:\nthe repository revision satisfies required validation\n\nIt does not imply:\nautomatically deploy revision to production\n\nDeployment targets, environments, release policies, approvals, rollbacks, and CD architecture remain deferred until an Orion application has concrete deployment requirements.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Rationale",
+    "anchor": "rationale",
+    "text": "Rationale\nGitHub Actions is selected because the repository already uses GitHub as its collaboration and source-management platform and Actions provides direct integration with pull requests, protected branches, repository permissions, artifacts, security capabilities, and repository automation.\nMore importantly, Orion does not make GitHub Actions the owner of validation semantics.\nThe repository remains authoritative.\nThis gives:\nlocal environment\nCI\nAI coding environment\nfuture alternative CI\n\na common validation interface.\nIf Orion later needs to move a project to another CI provider, repository commands such as:\npnpm validate\npnpm test:integration\npnpm test:e2e\n\nremain usable.\nGitHub-specific orchestration can therefore be replaced without redesigning the application's quality model.\nA stable aggregate CI gate prevents branch-protection configuration from becoming coupled to the current internal job topology.\nJobs can later be:\nsplit;\ncombined;\nsharded;\ncached;\nmigrated to another runner class;\nwhile the repository still exposes one stable required result.\nFrozen lockfile installation ensures CI evaluates the dependency graph actually committed to the repository instead of resolving a subtly different graph during validation.\nCaching only reconstructible package-manager state preserves deterministic behavior and avoids making mutable CI cache content part of correctness.\nFull validation is preferred initially because selective monorepo validation requires a sufficiently reliable dependency graph.\nOrion already permits adding a dedicated task runner later if repository scale justifies affected-project analysis and advanced caching.\nIntroducing these mechanisms only after measurement avoids increasing CI complexity before it provides meaningful value.\nRenovate is selected for dependency automation because Orion requires more than simple individual package bumping.\nA large monorepo benefits from configurable:\ngrouping;\nschedules;\ndependency dashboards;\nmajor-upgrade policies;\nGitHub Actions updates;\nlockfile maintenance;\nfuture custom dependency sources.\nThe Dependency Dashboard also improves discoverability of dependency maintenance work and makes intentionally deferred upgrades visible instead of silently forgotten.\nAutomerge remains disabled initially because dependency correctness cannot be inferred from semantic-version classification alone.\nA successful test suite is an important signal, but dependency changes can modify behavior outside the currently exercised test surface.\nOrion prefers deliberate automation over unconditional automation.\nPinning external GitHub Actions to immutable commit SHAs reduces dependency on mutable tags.\nCombining SHA pins with Renovate allows Orion to preserve both:\nimmutable execution\n\nand:\nmaintainable upgrades\n\nwithout manually monitoring every action repository.\nExplicit minimal `GITHUB_TOKEN` permissions reduce the blast radius of a compromised workflow dependency.\nThis becomes increasingly important as CI gains access to:\nartifacts;\npackages;\ndeployment systems;\nsecurity reports;\ncloud environments.\nSeparating ordinary validation from privileged workflows also makes pull requests from untrusted sources safer.\nOIDC is preferred for future deployment authentication because short-lived identity federation reduces dependence on long-lived cloud credentials stored in repository automation.\nDependency vulnerability alerts, dependency review, CodeQL, and secret scanning provide complementary security capabilities.\nNo single mechanism is treated as sufficient.\nAvailability-based GitHub security features remain optional capabilities because Orion must remain usable across repositories with different GitHub plans and hosting arrangements.\nFinally, CD is deliberately excluded.\nDeployment architecture depends heavily on the target environment, and Orion has explicitly chosen not to select a global cloud or deployment platform.\nCI can therefore become mature without prematurely deciding where applications must run.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Alternatives Considered",
+    "anchor": "alternatives-considered",
+    "text": "Alternatives Considered\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "GitLab CI",
+    "anchor": "gitlab-ci",
+    "text": "GitLab CI\nGitLab CI provides a mature repository-integrated CI/CD platform and would be technically capable of implementing Orion's validation requirements.\nIt was not selected because Orion's current source-management and collaboration environment is GitHub.\nSelecting GitLab CI would introduce a second primary platform without a concrete benefit.\nRepository-owned validation commands preserve the possibility of using GitLab CI for a future project when necessary.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Buildkite, CircleCI, or Similar External CI Platforms",
+    "anchor": "buildkite-circleci-or-similar-external-ci-platforms",
+    "text": "Buildkite, CircleCI, or Similar External CI Platforms\nDedicated CI platforms may provide advanced scaling, execution, or enterprise capabilities.\nThey were not selected as the foundation default because GitHub Actions is sufficient for Orion's current requirements and requires less platform integration.\nA future repository may adopt another CI provider if scale, compliance, runner requirements, or economics justify the change.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Dedicated Monorepo Task Runner for CI",
+    "anchor": "dedicated-monorepo-task-runner-for-ci",
+    "text": "Dedicated Monorepo Task Runner for CI\nOrion could introduce Nx, Turborepo, or another task-graph system specifically to optimize CI from the beginning.\nThis could provide affected-project detection, task caching, and remote execution.\nIt was not selected because ADR-0002 already established that such tooling should enter only when real repository scale makes it valuable.\nCI will initially execute the complete validation capabilities directly through pnpm workspace commands.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Dependabot Version Updates",
+    "anchor": "dependabot-version-updates",
+    "text": "Dependabot Version Updates\nDependabot can create dependency-update pull requests and integrates directly with GitHub.\nIt was not selected as Orion's primary version-update system because Renovate provides a broader and more configurable dependency-maintenance model suited to a growing monorepo.\nDependabot vulnerability alerts may still be used as a security signal.\nDependabot version-update automation and Renovate should not manage the same dependencies simultaneously.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Automatic Merge for All Patch Updates",
+    "anchor": "automatic-merge-for-all-patch-updates",
+    "text": "Automatic Merge for All Patch Updates\nOrion could automatically merge every dependency patch update that passes CI.\nThis would minimize maintenance effort.\nIt was not selected because semantic-version classification does not guarantee operational safety, and the initial foundation does not yet have enough production history to justify blanket dependency automerge.\nSelective automerge may be introduced later.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Mutable GitHub Action Tags",
+    "anchor": "mutable-github-action-tags",
+    "text": "Mutable GitHub Action Tags\nGitHub Actions could be referenced through convenient tags such as:\nactions/checkout@vX\n\nThis is easy to read and update manually.\nIt was not selected as the Orion security baseline because a mutable reference allows workflow execution to change without a repository commit changing the reference.\nFull commit SHA pinning provides a stronger reproducibility boundary.\nReadable version comments preserve maintainability.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Long-Lived Cloud Credentials in Repository Secrets",
+    "anchor": "long-lived-cloud-credentials-in-repository-secrets",
+    "text": "Long-Lived Cloud Credentials in Repository Secrets\nFuture deployment workflows could store permanent cloud credentials in GitHub secrets.\nThis is broadly supported and straightforward.\nIt is not Orion's preferred future authentication model because long-lived credentials create greater rotation and exposure risk.\nOIDC-based short-lived federation should be preferred where supported.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Mandatory Paid GitHub Security Features",
+    "anchor": "mandatory-paid-github-security-features",
+    "text": "Mandatory Paid GitHub Security Features\nOrion could require dependency review, private-repository CodeQL, secret scanning, and push protection as mandatory capabilities for every repository.\nThis would provide a stronger uniform security baseline.\nIt was not selected because feature availability depends on repository visibility and GitHub plan.\nOrion should take advantage of those capabilities when available without making a commercial GitHub product a prerequisite for adopting the foundation.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Package Manager Audit as the Sole Vulnerability Gate",
+    "anchor": "package-manager-audit-as-the-sole-vulnerability-gate",
+    "text": "Package Manager Audit as the Sole Vulnerability Gate\nOrion could fail every pull request solely based on `pnpm audit` or an equivalent package-manager command.\nThis would provide a simple portable rule.\nIt was not selected because dependency-security assessment benefits from context including whether a vulnerability is newly introduced, its severity, available remediation, runtime exposure, and advisory quality.\nPackage-manager auditing remains useful but is not the complete supply-chain security strategy.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "CI-Specific Validation Scripts",
+    "anchor": "ci-specific-validation-scripts",
+    "text": "CI-Specific Validation Scripts\nGitHub workflow steps could independently run tools with CI-specific arguments and configuration.\nThis might make workflow files self-contained.\nIt was not selected because it would make CI behavior harder to reproduce locally and risk divergence from `pnpm validate`.\nRepository scripts remain the authoritative interface.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Consequences",
+    "anchor": "consequences",
+    "text": "Consequences\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Positive",
+    "anchor": "positive",
+    "text": "Positive\nOrion has a concrete CI platform integrated with the repository host.\nLocal development and CI use the same validation capabilities.\nAI agents can reproduce CI failures through repository commands.\n`pnpm validate` remains the stable validation contract.\nCI jobs can evolve independently behind a stable aggregate required check.\nPull requests receive mechanical validation before merge.\nThe exact merged primary-branch revision is validated again.\nDependency installation is deterministic through the committed frozen lockfile.\nCI caching cannot become an implicit source of correctness.\nReal PostgreSQL and browser testing remain supported in CI.\nSuperseded pull-request runs can be cancelled to control resource usage.\nRenovate provides one explicit dependency-update automation system.\nDependency Dashboard makes pending dependency maintenance visible.\nRelated technology ecosystems can be updated coherently.\nMajor upgrades remain visible and deliberate.\nGitHub Actions dependencies are immutable at the referenced commit.\nRenovate can maintain action pins without sacrificing reproducibility.\nExplicit workflow permissions reduce CI blast radius.\nUntrusted pull-request code remains separated from privileged credentials.\nFuture deployment workflows can use OIDC rather than long-lived credentials.\nGitHub dependency/security capabilities can be adopted without coupling application code to them.\nCI remains separate from deployment architecture.\nOrion does not require a specific paid GitHub security tier.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Negative",
+    "anchor": "negative",
+    "text": "Negative\nGitHub Actions becomes the default CI orchestration platform.\nFull SHA action pins are less readable without accompanying version comments.\nRenovate introduces another repository automation configuration surface.\nWeekly dependency grouping may delay routine non-security upgrades compared with immediate per-release pull requests.\nManual dependency review creates some ongoing maintenance work because broad automerge is disabled.\nFull repository validation may become increasingly expensive as the monorepo grows.\nGitHub-hosted runner performance and cost may eventually require optimization.\nTestcontainers and Playwright increase CI resource requirements.\nSecurity capabilities may differ between public and private repositories depending on GitHub feature availability.\nA conditional security baseline provides less uniform enforcement than mandating one paid toolset.\nBranch-protection and repository-security settings exist partly outside version-controlled source and therefore require administrative configuration.\nCI hardening adds maintenance work when GitHub Actions dependencies release new versions.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Operational or Migration Impact",
+    "anchor": "operational-or-migration-impact",
+    "text": "Operational or Migration Impact\nThe repository will introduce GitHub Actions workflows under:\n.github/workflows/\n\nwhen implementation begins.\nInitial CI should include pull-request and primary-branch validation.\nThe workflow must install the repository-pinned Node.js and pnpm versions and perform a frozen-lockfile dependency installation.\nExternal GitHub Actions must be referenced by full commit SHA.\nThe repository should enable a protected primary branch with the aggregate Orion CI gate configured as a required status check.\nRenovate configuration must be committed to the repository.\nInitial Renovate behavior should include:\nrecommended baseline\nDependency Dashboard\nweekly routine updates\nsecurity updates without routine delay\ncoherent dependency grouping\nmajor upgrades requiring deliberate review\nautomerge disabled by default\nGitHub Actions update management\n\nDependabot version-update configuration should not be enabled for ecosystems already managed by Renovate.\nGitHub dependency vulnerability alerts should be enabled.\nDependency review, CodeQL, secret scanning, and push protection should be enabled where repository visibility, product entitlement, and platform capabilities permit.\nRequired validation jobs should use minimal `GITHUB_TOKEN` permissions.\nPull-request validation must not receive production deployment credentials.\nFuture privileged workflows should prefer OIDC-based authentication when the destination platform supports it.\nCI diagnostic artifacts must use bounded retention and must not contain secrets or sensitive production data.\nRepository validation should initially favor complete execution.\nCI optimization through:\naffected-project detection\nremote task caching\nadvanced path filtering\nlarge test matrices\ntest sharding\nself-hosted runners\n\nshould be introduced only when measured CI performance or cost demonstrates the need.\nNo deployment workflow is required by this ADR.\nSelecting a deployment target or establishing CD should occur only when a concrete application provides the necessary operational requirements.\nRoutine compatible GitHub Actions, Renovate, or CI configuration updates do not require a new ADR when they preserve the responsibilities defined here.\nChanging Orion's default CI platform, replacing Renovate as the primary dependency automation strategy, or materially changing the local-versus-CI validation contract should be documented by an ADR that supersedes this decision.\n"
+  },
+  {
+    "id": "repository/docs/adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy",
+    "title": "ADR-0011: Establish Continuous Integration, Dependency Automation, and Supply Chain Security Strategy",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "References",
+    "anchor": "references",
+    "text": "References\nRelated ADR: [ADR-0001: Select TypeScript and Node.js as the Primary Language and Runtime](0001-select-typescript-and-nodejs-as-primary-language-and-runtime.md)\nRelated ADR: [ADR-0002: Select pnpm for Package and Workspace Management](0002-select-pnpm-for-package-and-workspace-management.md)\nRelated ADR: [ADR-0003: Establish Repository Validation and Architecture Enforcement](0003-establish-repository-validation-and-architecture-enforcement.md)\nRelated ADR: [ADR-0009: Establish Testing Strategy and Tooling](0009-establish-testing-strategy-and-tooling.md)\nRelated ADR: [ADR-0010: Establish Observability, Logging, Tracing, Metrics, and Error Reporting Strategy](0010-establish-observability-logging-tracing-metrics-and-error-reporting-strategy.md)\nRelated policy: [principles](../architecture/principles.md)\nRelated policy: [dependency rules](../architecture/dependency-rules.md)\nRelated policy: [testing strategy](../architecture/testing-strategy.md)\nRelated policy: [versioning and compatibility](../architecture/versioning-and-compatibility.md)\nRelated policy: [secrets management](../security/secrets-management.md)\nRelated policy: [continuous integration](../architecture/continuous-integration.md)\nRelated policy: [contributing](../contributing.md)\nExternal reference: GitHub Actions documentation.\nExternal reference: GitHub Actions secure-use guidance.\nExternal reference: GitHub `GITHUB_TOKEN` permission documentation.\nExternal reference: GitHub OpenID Connect documentation.\nExternal reference: GitHub Dependency Review documentation.\nExternal reference: GitHub CodeQL documentation.\nExternal reference: GitHub Secret Scanning and Push Protection documentation.\nExternal reference: Renovate documentation.\n"
+  },
+  {
+    "id": "repository/docs/adr/0012-verify-jwt-access-tokens-at-the-first-api-boundary",
+    "title": "ADR-0012: Verify JWT Access Tokens at the First API Boundary",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "ADR-0012: Verify JWT Access Tokens at the First API Boundary",
+    "anchor": "adr-0012-verify-jwt-access-tokens-at-the-first-api-boundary",
+    "text": "ADR-0012: Verify JWT Access Tokens at the First API Boundary\n**Status:** accepted\n**Date:** 2026-09-24\n"
+  },
+  {
+    "id": "repository/docs/adr/0012-verify-jwt-access-tokens-at-the-first-api-boundary",
+    "title": "ADR-0012: Verify JWT Access Tokens at the First API Boundary",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Context",
+    "anchor": "context",
+    "text": "Context\nThe Approval Request feature requires every operation to authenticate a human before applying ownership and review-capability rules. H-05 selected a provider-independent OIDC/OAuth 2.0 bearer access-token boundary and deferred a concrete identity provider, password/session systems, and provider-specific refresh and revocation behavior. Phase 5 must verify tokens in a running API and in synthetic tests without provisioning an external service.\nThe existing [authentication policy](../security/authentication.md) left the token format and cryptographic mechanism to an explicit decision. This choice affects security and issuer interoperability beyond a local helper implementation.\n"
+  },
+  {
+    "id": "repository/docs/adr/0012-verify-jwt-access-tokens-at-the-first-api-boundary",
+    "title": "ADR-0012: Verify JWT Access Tokens at the First API Boundary",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Decision",
+    "anchor": "decision",
+    "text": "Decision\nFor the first Orion API, accept signed JWT bearer **access tokens** with `typ` of `at+jwt`, verified locally using the configured trusted issuer's JWKS. Require an exact issuer and API audience, a non-expired token, an issued-at time, a subject, a stable Orion application-principal UUID claim, and an issuer-validated human actor claim. Accept RS256 or ES256 signatures. Map an issuer-validated `approval:review` scope to the application capability; no unverified client-supplied identity or capability reaches the domain/application layer.\nKeep issuer, audience, JWKS endpoint, and runtime database URL in validated server-only configuration. The stable Orion principal ID is a provider-independent application contract: a later provider integration must preserve that ID across provider changes. No concrete provider, login/session store, introspection service, token issuance, or provider-specific revocation strategy is selected here. A later requirement for opaque tokens or a different trust mechanism needs a separate decision and compatibility review.\n"
+  },
+  {
+    "id": "repository/docs/adr/0012-verify-jwt-access-tokens-at-the-first-api-boundary",
+    "title": "ADR-0012: Verify JWT Access Tokens at the First API Boundary",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Rationale",
+    "anchor": "rationale",
+    "text": "Rationale\nLocal signature verification makes the boundary executable and testable with synthetic keys without depending on an external account or network call per business request. Explicit issuer/audience checks and an application-owned principal identifier keep authorization independent of provider-native claim types. A narrow algorithm allowlist and trusted JWKS reduce ambiguity in accepted credentials.\nThis accepts a JWT-shaped issuer contract for the first API. It does not establish JWT as a universal Orion credential format or decide browser login behavior.\n"
+  },
+  {
+    "id": "repository/docs/adr/0012-verify-jwt-access-tokens-at-the-first-api-boundary",
+    "title": "ADR-0012: Verify JWT Access Tokens at the First API Boundary",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Alternatives Considered",
+    "anchor": "alternatives-considered",
+    "text": "Alternatives Considered\n"
+  },
+  {
+    "id": "repository/docs/adr/0012-verify-jwt-access-tokens-at-the-first-api-boundary",
+    "title": "ADR-0012: Verify JWT Access Tokens at the First API Boundary",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Opaque-token introspection",
+    "anchor": "opaque-token-introspection",
+    "text": "Opaque-token introspection\nIntrospection could support provider-side active-token checks but would require selecting and provisioning an external issuer/introspection service for Phase 5, contrary to the current provider deferral and offline synthetic-test requirement. It remains available if future revocation or provider constraints justify it.\n"
+  },
+  {
+    "id": "repository/docs/adr/0012-verify-jwt-access-tokens-at-the-first-api-boundary",
+    "title": "ADR-0012: Verify JWT Access Tokens at the First API Boundary",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "API-owned session or password store",
+    "anchor": "api-owned-session-or-password-store",
+    "text": "API-owned session or password store\nThis would add credential and lifecycle responsibilities that H-05 explicitly excludes from the API.\n"
+  },
+  {
+    "id": "repository/docs/adr/0012-verify-jwt-access-tokens-at-the-first-api-boundary",
+    "title": "ADR-0012: Verify JWT Access Tokens at the First API Boundary",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Consequences",
+    "anchor": "consequences",
+    "text": "Consequences\n"
+  },
+  {
+    "id": "repository/docs/adr/0012-verify-jwt-access-tokens-at-the-first-api-boundary",
+    "title": "ADR-0012: Verify JWT Access Tokens at the First API Boundary",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Positive",
+    "anchor": "positive",
+    "text": "Positive\nAuthentication can be exercised with signed synthetic tokens and a local JWKS endpoint; authorization tests need no real accounts.\nApplication and domain operations receive only a stable principal ID and capability set.\n"
+  },
+  {
+    "id": "repository/docs/adr/0012-verify-jwt-access-tokens-at-the-first-api-boundary",
+    "title": "ADR-0012: Verify JWT Access Tokens at the First API Boundary",
+    "group": "Decisions",
+    "kind": "repository",
+    "heading": "Negative",
+    "anchor": "negative",
+    "text": "Negative\nA future issuer must supply the required JWT profile, stable Orion principal mapping, human actor assertion, and review scope. Provider compatibility must be checked before production integration.\nLocal signature verification does not by itself provide immediate provider-side token revocation. Provider-specific revocation and session behavior remain deferred; short token lifetimes and operational controls must be assessed with a chosen provider.\n"
+  },
+  {
     "id": "repository/docs/adr/0012-verify-jwt-access-tokens-at-the-first-api-boundary",
     "title": "ADR-0012: Verify JWT Access Tokens at the First API Boundary",
     "group": "Decisions",
@@ -1069,275 +1429,5 @@
     "heading": "Diagnostics and consumer behavior",
     "anchor": "diagnostics-and-consumer-behavior",
     "text": "Diagnostics and consumer behavior\nReport an unexpected occurrence once at its authoritative boundary. Preserve useful internal causal evidence only within [redaction rules](../security/telemetry-redaction.md); preservation never authorizes raw exception-message or stack export. The current runtime records allowlisted diagnostic fields rather than arbitrary error content. Expected validation, business, and access failures may contribute to safe metrics/security/audit signals without becoming unexpected incidents.\nClients and SDKs must preserve structured error semantics and correlation, and provide a safe fallback for unknown codes. Application consumers should not depend on framework-specific transport exceptions for business meaning. Product code decides whether to display safe server copy or localized client text; it must not parse that copy. The current thin SDK exposes generated response/error typing without adding a separate error-class hierarchy.\nCode meaning, status mappings, details, categories where consumed, and retry behavior require [compatibility review](versioning.md). Adding a code can break exhaustive consumers; renaming/removing a code or changing meaning is potentially breaking. Optional details are only additive if actual clients tolerate them.\n"
-  },
-  {
-    "id": "repository/docs/api/error-contract",
-    "title": "API Error Contract",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Change and verification checklist",
-    "anchor": "change-and-verification-checklist",
-    "text": "Change and verification checklist\nInspect the registry, similar conditions, owning operation, actual consumers, authorization/disclosure policy, and compatibility commitments.\nDefine the safe semantic mapping and outcome/retry behavior. Add details only when needed, with explicit schema and size limits.\nVerify the real transport envelope, status, code, safe message, correlation, hidden-resource handling, and relevant failure paths. Test absent/invalid/expired credentials and other lifecycle states only where that mechanism exists.\nInject unexpected failures and assert that secrets, SQL, provider data, input values, stacks, and internal paths do not escape. Verify one appropriate diagnostic event and safe retry metadata if present.\nRegenerate and check the registry/OpenAPI/SDK references through [validation](../validation.md). Preserve current checks for registered unique codes, operation declarations, and freshness; extend checks for any new detail schemas or released compatibility obligations.\n"
-  },
-  {
-    "id": "repository/docs/api/principles",
-    "title": "API Principles",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "API Principles",
-    "anchor": "api-principles",
-    "text": "API Principles\n[Task index](../README.md) · [Error contract](error-contract.md) · [Compatibility](versioning.md) · [Validation](../validation.md)\nThis policy owns API boundary design. [ADR-0004](../adr/0004-select-fastify-as-the-backend-http-framework.md) selects Fastify; [ADR-0007](../adr/0007-establish-api-contract-openapi-sdk-and-configuration-schema-strategy.md) selects executable TypeBox wire contracts, generated OpenAPI, and the thin TypeScript SDK. These are implemented. Module-specific behavior belongs to each module's business specification and implementation conventions; [Orion's reference implementation](../project-derivation.md#orions-reference-implementation) shows a complete example.\n"
-  },
-  {
-    "id": "repository/docs/api/principles",
-    "title": "API Principles",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Locate the authoritative source",
-    "anchor": "locate-the-authoritative-source",
-    "text": "Locate the authoritative source\nTask\nStart here\nChange an operation, request, response, or expected error\nThe owning [module](../../apps/api/README.md#modules)'s TypeBox contracts, then its application operation and tests\nInspect health contracts\n[Health schemas](../../apps/api/src/health-contracts.ts) and [health policy](../reliability/health-checks.md)\nInspect the interoperable API\n[Generated OpenAPI](../generated/api/openapi.json); author changes in executable contracts\nChange a public error\n[Error registry and envelope](../../apps/api/src/errors.ts) and [error policy](error-contract.md)\nChange a consumer\n[SDK public surface](../../packages/sdk/README.md) and [web guide](../../apps/web/README.md)\nRegenerate derived artifacts\n[Artifact workflow](../architecture/backend-execution-and-generated-artifacts.md)\n"
-  },
-  {
-    "id": "repository/docs/api/principles",
-    "title": "API Principles",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Ownership and transport boundaries",
-    "anchor": "ownership-and-transport-boundaries",
-    "text": "Ownership and transport boundaries\nAn API exposes an owned application capability, not an arbitrary database table. Each operation needs a clear domain owner, consumer, and canonical contract. Resources and explicit commands are both appropriate when they express real behavior; do not generate CRUD or generic updates for every persisted entity.\nTransport adapters own routing, request validation, authentication integration, safe request context, protocol/error mapping, and response serialization. Application operations and domain rules should not depend on HTTP objects, headers, status codes, or framework APIs unless the behavior itself is transport-specific. Pass only the trusted context an operation needs.\nPersistence records, domain entities, API payloads, events, and UI models have distinct responsibilities. Reuse a representation only when its semantics genuinely match. Explicitly map allowed inputs and outputs: never pass an untrusted body directly to persistence or serialize internal objects merely because they are available. This prevents mass assignment and accidental disclosure while allowing internal refactoring without consumer breakage.\n"
-  },
-  {
-    "id": "repository/docs/api/principles",
-    "title": "API Principles",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Canonical API Contract",
-    "anchor": "canonical-api-contract",
-    "text": "Canonical API Contract\nMaintain wire-oriented TypeBox schemas and route metadata as the authored source. Fastify uses them for validation and serialization; generated OpenAPI 3.1 describes the interoperable boundary; `openapi-typescript` and `openapi-fetch` provide the default typed client. Every exposed operation must have a stable, unique `operationId`.\nDefine request/response shapes, constraints, authentication, expected errors, and non-structural semantics deliberately before exposing behavior. Do not separately maintain equivalent runtime validators, TypeScript interfaces, OpenAPI schemas, SDK types, or reference tables. Generated artifacts are reproducible representations and must not be hand-edited. Ordinary internal types need not become TypeBox schemas.\nThe API owns its contracts. Extract a shared contract package only for genuine shared ownership. Such a package must not depend on persistence, backend framework implementation, server secrets, or UI code. First-party consumers use the generated SDK and must not import server implementations or database types. The SDK may provide transport, types, credential hooks, and error decoding; it must not own backend business authorization or persistence. Successful-response runtime revalidation is not automatic; introduce it only for a demonstrated trust or reliability requirement.\n"
-  },
-  {
-    "id": "repository/docs/api/principles",
-    "title": "API Principles",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Validation",
-    "anchor": "validation",
-    "text": "Validation\nTreat bodies, query/path parameters, headers, cookies, uploads, webhooks, and client identifiers as untrusted. Validate structural input at the trusted boundary before application logic relies on it. Structural validation, domain validity, authentication, and authorization remain separate checks.\nFor each field, define meaning, required/optional status, omission versus explicit `null`, type, format, bounds, allowed values, classification, and exposure. Normalize only when domain semantics require it; do not silently modify user content for convenience. Unknown-field behavior must be deliberate and compatible with the consumer contract. Separate create, replacement, partial-update, summary, detail, and privileged schemas where their semantics differ instead of building one universally optional model.\nUse meaningful text and numeric limits based on product needs and resource cost. Bounded states should use explicit enums; consider extensibility under [versioning](versioning.md). Distinguish instants, calendar dates, local times, time zones, and durations. Money requires currency, units, and precision; exact financial amounts must not rely on ambiguous floating-point representations. Use clear English names and canonical descriptions, positive boolean semantics where practical, and established domain terminology. Product localization does not change machine identifiers.\n"
-  },
-  {
-    "id": "repository/docs/api/principles",
-    "title": "API Principles",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Identifiers",
-    "anchor": "identifiers",
-    "text": "Identifiers\nPublic identifiers represent stable resource identity. They may coincide with storage keys when that is an intentional contract, but must not expose sensitive structure or grant authority. Treat opaque identifiers as opaque. Client-generated IDs are allowed only when explicitly designed for an actual offline, distributed, or idempotency need. Changing storage must not accidentally change public identity.\n"
-  },
-  {
-    "id": "repository/docs/api/principles",
-    "title": "API Principles",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Authentication",
-    "anchor": "authentication",
-    "text": "Authentication\nProtected operations derive identity and capabilities from the [trusted authentication boundary](../security/authentication.md) and enforce [authorization](../security/authorization.md) on the server. Caller-supplied roles, owner IDs, permissions, tenant IDs, feature flags, or UI visibility cannot grant access. A tenant path alone does not establish membership. Public operations must be explicitly public; administrative/debug capabilities require deliberate privilege, output, and environment controls.\nMake operation security requirements discoverable. Apply stronger controls where credentials, personal data, finances, or administration require them. Hidden resources may deliberately share not-found semantics with absent resources; preserve and test the disclosure policy. Keep bearer credentials out of URLs except for an explicitly designed protocol requiring a short-lived capability. Gateway authentication never replaces application authorization.\n"
-  },
-  {
-    "id": "repository/docs/api/principles",
-    "title": "API Principles",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Pagination",
-    "anchor": "pagination",
-    "text": "Pagination\nPotentially growing collections must be bounded. Define default/maximum page sizes, deterministic ordering with a tie-breaker, empty results, supported filters, sorting, and search semantics. Apply authorization before pagination; counts, filters, and related-resource expansion must not reveal inaccessible data.\nChoose offset or cursor pagination according to dataset size, change frequency, query cost, and consumer needs. Cursors are opaque inputs, not authorization evidence; validate their scope and contents and protect sensitive state or integrity where needed. Document membership changes between pages instead of implying a snapshot guarantee.\nAllowlist filter operators and sort fields. Never pass arbitrary client fields or sort expressions to SQL/ORM queries. Bound flexible queries, related-resource depth, response size, and export work; add sparse fields or expansions only when consumers benefit. Inspect query behavior for material N+1 costs. Each module's implementation conventions own its concrete cursor and page-size choices.\n"
-  },
-  {
-    "id": "repository/docs/api/principles",
-    "title": "API Principles",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Idempotency",
-    "anchor": "idempotency",
-    "text": "Idempotency\nFor state-changing operations, consider duplicate submission, concurrent execution, timeout ambiguity, and response loss. HTTP method names alone do not prove idempotency. Where supported, specify key location, scope, intent matching, reuse/different-payload behavior, retention, and replay result. Distinguish a replay from a conflicting new action.\nUpdates that must protect a previously observed state need a deliberate concurrency protocol, such as a version precondition. Stale writes should produce a stable conflict rather than silently overwrite newer state. For example, a module may require `Idempotency-Key` for creation and `expectedVersion` for edits/transitions, recording that protocol in its implementation conventions. Durable implementation requirements belong to [transactions](../database/transactions-and-concurrency.md) and [delivery](../architecture/delivery-and-side-effects.md).\nErrors use the [public error contract](error-contract.md). Consumers branch on stable codes, never message text, and must not blindly retry timeouts or all `5xx` responses. Retry safety depends on operation semantics and whether the outcome is known.\n"
-  },
-  {
-    "id": "repository/docs/api/principles",
-    "title": "API Principles",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Resource protection and operational behavior",
-    "anchor": "resource-protection-and-operational-behavior",
-    "text": "Resource protection and operational behavior\nBound request payloads, handler/dependency execution, and costly queries according to exposure. Technical rate limits protect resources; product quotas express entitlements and require separate semantics. Where clients need retry guidance, expose safe bounded metadata while keeping anti-abuse internals private. The [API runtime guide](../../apps/api/README.md#request-protection) describes the implemented process-local limiter and its deployment limits.\nCache policy must consider authentication, authorization, tenant scope, freshness, and privacy; protected results must not become public cache entries. Conditional requests and ETags are optional mechanisms, not foundation requirements. Health and metrics endpoints are operational contracts with appropriate exposure and safe output; they must not reveal secrets, raw configuration, or stack traces.\n[Observability](../reliability/observability.md) and [redaction](../security/telemetry-redaction.md) own telemetry rules. Use stable operation identities, route templates, method/status/duration, safe correlation, and bounded error categories. Do not log full requests/responses, raw URLs, credentials, or arbitrary exceptions. Propagate tracing through supported outbound and asynchronous boundaries without introducing high-cardinality labels.\n"
-  },
-  {
-    "id": "repository/docs/api/principles",
-    "title": "API Principles",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Additional delivery modes",
-    "anchor": "additional-delivery-modes",
-    "text": "Additional delivery modes\nThese requirements apply **if the capability is introduced**; they do not imply implementations exist.\nCapability\nRequired design\nLong-running or asynchronous operation\nDistinguish accepted from completed; define status/result/failure retrieval and cancellation. Do not hold a request open indefinitely. Transport cancellation does not prove durable rollback.\nUpload/download\nDefine size/media limits, ownership, processing state, required scanning, and authorization. Delegated or pre-signed URLs need bounded scope/lifetime and must not be logged as harmless text. File content is excluded from telemetry.\nWebhook\nDefine schema, authentication, acknowledgement, retry/delivery behavior, and compatibility. Validate inbound signatures/input and handle replay, duplicates, and out-of-order delivery. Decouple long work where provider acknowledgement requires it.\nEvents\nAn event states that something happened; it is not interchangeable with an API command. Do not reuse response schemas automatically across independently evolving event contracts.\nWebSocket/streaming\nDefine authentication/reauthorization, message contracts, lifecycle, ordering, reconnection, backpressure, cancellation, and partial failure.\nGateway/BFF/GraphQL/RPC\nIntroduce only for demonstrated requirements. Preserve owned contracts and security; account for GraphQL complexity/N+1 and resolver authorization. A BFF must serve a distinct composition need. REST terminology is not a reason for unnecessary design constraints.\n"
-  },
-  {
-    "id": "repository/docs/api/principles",
-    "title": "API Principles",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Compatibility and documentation",
-    "anchor": "compatibility-and-documentation",
-    "text": "Compatibility and documentation\nIdentify actual consumers and how independently they deploy. Follow [API versioning](versioning.md) for structural, semantic, authorization, error, ordering, retry, and side-effect changes. Prefer compatible evolution over new versions, and keep deprecated behavior functional until its removal conditions are satisfied. Internal consumers can have real compatibility commitments; mobile/desktop consumers can lag.\nGenerate reference facts from canonical contracts and maintain authored explanations for intent the schema cannot express. Use synthetic examples that conform to current contracts. The [Living Documentation Portal](../architecture/living-documentation.md) presents generated facts without becoming another source. A contributor should navigate operation → contract → application owner → authorization → implementation → tests without reverse engineering framework code.\n"
-  },
-  {
-    "id": "repository/docs/api/principles",
-    "title": "API Principles",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "New API Operation Checklist",
-    "anchor": "new-api-operation-checklist",
-    "text": "New API Operation Checklist\nBefore adding or changing an operation:\nIdentify the capability, owner, actual consumers, and compatibility commitments; reuse existing patterns and semantic errors.\nDefine input/output field meaning, bounds, classification, omission/null behavior, stable operation identity, authentication, authorization, and expected failures.\nSpecify duplicate/concurrent/retry behavior, synchronous versus asynchronous completion, external effects, and pagination/query cost where applicable.\nImplement explicit mapping at the boundary and test validation, serialization, statuses/headers, authentication, denials, hidden resources, and relevant domain behavior through the real HTTP boundary. A policy unit test alone does not prove endpoint enforcement.\nTest security risks proportionally, including mass assignment, oversized inputs, restricted fields, and cross-tenant access where applicable. Preserve actual consumer compatibility commitments.\nRegenerate OpenAPI, SDK, and affected references; run [validation](../validation.md). Current drift checks prove alignment with current sources, not historical consumer compatibility. Review the semantic change as well as the generated diff.\n"
-  },
-  {
-    "id": "repository/docs/api/versioning",
-    "title": "API Versioning",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "API Versioning",
-    "anchor": "api-versioning",
-    "text": "API Versioning\n[Task index](../README.md) · [Cross-system compatibility](../architecture/versioning-and-compatibility.md) · [Release workflow](../database/release-evolution.md) · [Error contract](error-contract.md)\nThis policy owns consumer-facing API evolution. Prefer compatible evolution; create a new API version only when a meaningful incompatibility cannot reasonably be handled within the existing contract. Versions create parallel contracts, SDKs, documentation, tests, support, and security-maintenance obligations.\n[ADR-0007](../adr/0007-establish-api-contract-openapi-sdk-and-configuration-schema-strategy.md) selects executable contracts and generated OpenAPI/SDK tooling. The current API, SDK, and web consumer evolve together in this repository. No independently released consumer baseline, public support window, or API version-routing scheme is recorded. Current-source freshness checks exist; historical breaking-change detection is conditional on a real released baseline, recorded as a human action in the repository's human-action checklist (linked from the README's [Current state](../../README.md#current-state)).\n"
-  },
-  {
-    "id": "repository/docs/api/versioning",
-    "title": "API Versioning",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Released Contract",
-    "anchor": "released-contract",
-    "text": "Released Contract\nA contract is a compatibility commitment once supported consumers depend on it, even when its URL has no numeric version or it is called internal. Before a change, identify consumers, deployment coordination, support promises, and actual usage. Web clients deployed together may permit tighter coordination; mobile, desktop, partner, worker, service, CLI, and other independently deployed consumers may lag. Auto-update does not prove atomic migration.\nUnreleased shapes with no consumer commitment may be refined instead of retaining development experiments. Update canonical source, tests, generated SDK, and consumers coherently. Git preserves development history; API versions preserve meaningful consumer boundaries. Unlike immutable released SQL migrations, released APIs can evolve compatibly in place.\nDo not invent support periods before actual obligations exist. Minimum supported client versions or forced upgrades require a product decision that accounts for availability and user impact; they are not shortcuts around compatibility design. Explicitly identify experimental/beta guarantees if such a lifecycle is needed, rather than relabeling an unstable production contract to evade commitments.\n"
-  },
-  {
-    "id": "repository/docs/api/versioning",
-    "title": "API Versioning",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Breaking Change",
-    "anchor": "breaking-change",
-    "text": "Breaking Change\nA change is breaking if a previously valid consumer can fail, behave incorrectly, or misinterpret data. Review more than a structural schema diff:\nSurface\nCompatibility risks\nOperations\nRemoved/renamed operation or path; changed method, operation ID, request or response shape\nRequest fields\nNew required field, tighter limits/validation, changed omission/null/default behavior; relaxed validation may still affect downstream assumptions or security\nResponse fields\nRemoval/rename, required becoming optional, new nullability, types/ranges/formats exceeding client representations; even additive fields fail strict readers\nEnums and unions\nNew values/variants break exhaustive consumers; changed discriminator or meaning is breaking even if the type stays the same\nIdentifiers\nFormat changes affect routing, storage, parsing, and integrations; consumers must not infer structure from opaque IDs\nCollections\nScope, ordering, page-size defaults/limits, cursor or offset semantics, search/filter meaning\nErrors\nCode meaning/removal/rename, status, details, retry semantics; new error codes need client fallback\nBehavior\nIdempotency, visibility/consistency delay, side effects, accepted inputs, cancellation, timeout/unknown-outcome handling\nSecurity and operations\nAuthentication or authorization changes, materially reduced usable rate limits, timeout changes, or dependency assumptions\nAdding an operation or optional field is often compatible, not automatically safe. Evaluate actual generated clients, runtime readers, numeric precision, and unknown-field handling. Distinguish closed values from intentionally extensible enums/unions; extensible responses need safe unknown-value fallback. Do not make all enums extensible by default, or permit arbitrary request fields without a security and semantic design.\nSecurity and data-integrity fixes take precedence over preserving vulnerable or corrupting behavior. Identify and communicate the breaking impact; apply current security/data-protection rules to every supported version. Safe bug-for-bug compatibility is exceptional and requires evidence of serious consumer dependence.\n"
-  },
-  {
-    "id": "repository/docs/api/versioning",
-    "title": "API Versioning",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Compatible evolution",
-    "anchor": "compatible-evolution",
-    "text": "Compatible evolution\nFirst consider an additive path: introduce a new capability, support old and new forms, migrate consumers, then deprecate and remove when safe. Define the canonical meaning during coexistence. Compatibility adapters should translate old requests/results at the boundary and reuse application/domain behavior where semantics match. Do not fork the entire domain because a transport version differs.\nCompatibility code, fallback reads, aliases, and dual representations need an owner, tests, dependent-consumer inventory, migration path, support window, and observable removal condition. Preserve legacy semantics intentionally when necessary; if their cost becomes disproportionate, plan retirement explicitly. Avoid indefinite legacy support by accident.\nConsider rolling backend coexistence as well as external clients: supported old/new applications may temporarily share databases, calls, or events. Backward and forward compatibility are separate questions. No universal bidirectional guarantee should be assumed.\n"
-  },
-  {
-    "id": "repository/docs/api/versioning",
-    "title": "API Versioning",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Deprecation",
-    "anchor": "deprecation",
-    "text": "Deprecation\nDeprecation means an element remains functional but should no longer be adopted. Record the element, replacement, reason, affected consumers, migration instructions, support commitment, and removal condition or date. Mark canonical metadata and generated docs/SDK annotations where the tooling supports it. A changelog communicates relevant released changes but does not replace current contract documentation.\nRetirement requires evidence that supported consumers have migrated or that the agreed support condition has expired. Observe usage where practical with safe bounded operation/version/client-class dimensions; do not log payloads solely to discover deprecated fields. A contract with no remaining consumers need not endure a ceremonial delay. Security/correctness can require urgent retirement, with its impact recorded explicitly.\nKeep tests for deprecated behavior until retirement. Update SDKs, examples, recommended-version guidance, and migration documentation together. Retain retired consumer documentation when support or investigation obligations require it, clearly separated from current guidance.\n"
-  },
-  {
-    "id": "repository/docs/api/versioning",
-    "title": "API Versioning",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "New versions and routing",
-    "anchor": "new-versions-and-routing",
-    "text": "New versions and routing\nBefore creating a version, establish:\nThe incompatible meaning and why additive evolution or in-place deprecation is insufficient.\nThe actual consumers requiring the old contract and the smallest understandable version boundary.\nDeterministic selection/routing, explicit unsupported-version behavior, and any cache implications.\nShared application logic versus justified semantic differences in boundary adapters.\nA support/retirement commitment, migration guide, documentation and SDK strategy, usage visibility, security maintenance, and test matrix.\nPath, header, media-type, date-based, whole-API, and per-capability schemes are alternatives, not selected defaults. Avoid per-endpoint version combinations without a real benefit. Explicit version selection is preferable when an implicit default could change consumer meaning. A mutable `latest` alias is not a stable long-term contract; retired/unsupported versions must fail predictably instead of silently receiving an incompatible newer version.\nAPI contract versions are independent of application releases, SDK package versions, and database migration identifiers. A new backend or SDK release does not automatically require a new API version. Conversely, a breaking SDK public API may require its own package compatibility change even when the server contract stays stable.\n"
-  },
-  {
-    "id": "repository/docs/api/versioning",
-    "title": "API Versioning",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Mechanical Enforcement",
-    "anchor": "mechanical-enforcement",
-    "text": "Mechanical Enforcement\n`pnpm references:check` verifies generated OpenAPI and SDK alignment with current executable sources; it does **not** prove compatibility with historical consumers. Current server/browser tests protect the implemented contract. Follow [release and evolution](../database/release-evolution.md#review-api-and-temporary-compatibility) when a real external or independently deployed consumer activates historical obligations.\nRetain the actual released contract as a comparison baseline when needed. Structural comparison should detect removed operations, required fields, types, enum/union changes, and response changes. It complements semantic review of defaults, permissions, errors, ordering, side effects, and retry behavior. A historical snapshot is evidence, not a replacement authoring source.\nProtect real promises with contract/consumer tests; test old requests, deprecated responses/errors, version routing, unknown-value fallback, and generated-client behavior as applicable. Do not invent unsupported release combinations or update a historical fixture merely to hide a failure. Consumer-driven tests, deprecation telemetry, baseline format, and routing tooling should be added when actual topology benefits from them.\n"
-  },
-  {
-    "id": "repository/docs/api/versioning",
-    "title": "API Versioning",
-    "group": "API guides",
-    "kind": "repository",
-    "heading": "Change checklist",
-    "anchor": "change-checklist",
-    "text": "Change checklist\nBefore handing off a compatibility-sensitive change, verify the actual consumer inventory, assess every applicable surface in the breaking-change table, prefer compatible alternatives, define any migration/removal conditions, preserve security across supported versions, and update canonical contracts, generated references, consumers, and tests. Document unavailable historical checks without implying that current-source validation proves them.\n"
-  },
-  {
-    "id": "repository/docs/architecture/agent-instructions",
-    "title": "Agent Instructions and Tool Compatibility",
-    "group": "Architecture",
-    "kind": "repository",
-    "heading": "Agent Instructions and Tool Compatibility",
-    "anchor": "agent-instructions-and-tool-compatibility",
-    "text": "Agent Instructions and Tool Compatibility\n[Documentation index](../README.md) · [Repository structure](repository-structure.md#local-agent-instructions) · [ADR-0013](../adr/0013-keep-agents-md-as-the-agent-neutral-instruction-source.md)\nThis page owns how repository instructions reach human contributors and AI coding agents. [ADR-0013](../adr/0013-keep-agents-md-as-the-agent-neutral-instruction-source.md) records the decision. The repository is not coupled to a particular model, agent harness, or vendor.\n"
-  },
-  {
-    "id": "repository/docs/architecture/agent-instructions",
-    "title": "Agent Instructions and Tool Compatibility",
-    "group": "Architecture",
-    "kind": "repository",
-    "heading": "Canonical instruction source",
-    "anchor": "canonical-instruction-source",
-    "text": "Canonical instruction source\nThe root [AGENTS.md](../../AGENTS.md) and its nested `AGENTS.md` files are the only repository instruction source. They apply equally to every contributor, whether human or agent, and whatever tool is used. Nested files add local obligations for their directory and never remove global invariants; [repository structure](repository-structure.md#local-agent-instructions) owns their scope.\nInstructions route to canonical policy rather than restating it. Machine-enforced architecture, schemas, tests, generated artifacts, and `pnpm validate` are more authoritative than any prompt: an instruction cannot make a failing check acceptable, and a behavior that matters should be enforced mechanically where practical.\nObligations belong to the responsibility, not to a product. Write \"an agent\", \"a contributor\", or \"an authorized coding agent\" in normative text. Name a specific tool only when describing that tool's actual behavior, as below.\n"
-  },
-  {
-    "id": "repository/docs/architecture/agent-instructions",
-    "title": "Agent Instructions and Tool Compatibility",
-    "group": "Architecture",
-    "kind": "repository",
-    "heading": "Tool-specific compatibility",
-    "anchor": "tool-specific-compatibility",
-    "text": "Tool-specific compatibility\nTool-specific files are thin discovery adapters. They may tell a tool to read `AGENTS.md`; they must not contain, summarize, or override repository instructions, and they are never an architectural authority. Add one only when a tool used with this repository cannot discover `AGENTS.md` otherwise, and verify the tool's current documented behavior first.\nTool\nVerified behavior (2026-09-29)\nRepository adapter\nOpenAI Codex\nReads `AGENTS.md` natively. It combines one file per directory from the project root down to the current working directory and stops at a 32 KiB default combined limit (`project_doc_max_bytes`); nested files below the working directory are not loaded automatically. `AGENTS.override.md` replaces a directory's `AGENTS.md`.\nNone\nClaude Code\nReads `AGENTS.md` natively since v2.1.277 (all session types since v2.1.281): the root and ancestor files at start, and a subdirectory's file when it reads files there. A `CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` on the path replaces `AGENTS.md` by default. Verified with Claude Code 2.1.284, whose sessions in this repository load root and nested files without any `CLAUDE.md`.\nNone\nGemini CLI\nLoads `GEMINI.md` by default. Setting `context.fileName` to `AGENTS.md` makes it load the root/ancestor `AGENTS.md` files and, just in time, those of subdirectories it accesses. Project settings apply only in a trusted workspace. Verified by executing Gemini CLI 0.61.0's own discovery functions against a disposable repository.\n[`.gemini/settings.json`](../../.gemini/settings.json) sets only `context.fileName`\nTool behavior changes over time. Reverify it against current official documentation or the installed tool before changing adapters; do not copy instructions to work around an unverified limitation.\n"
-  },
-  {
-    "id": "repository/docs/architecture/agent-instructions",
-    "title": "Agent Instructions and Tool Compatibility",
-    "group": "Architecture",
-    "kind": "repository",
-    "heading": "Portable instruction rules",
-    "anchor": "portable-instruction-rules",
-    "text": "Portable instruction rules\nKeep each root-to-directory chain of `AGENTS.md` files under 32 KiB so Codex loads it completely. The root file stays concise and links to policy.\nBecause some agents load only the files between the repository root and their working directory, the root file requires reading every applicable nested `AGENTS.md` before editing a directory. Nested files must not assume they were loaded automatically.\nDo not commit `CLAUDE.md`, `GEMINI.md`, `AGENTS.override.md`, `.claude/rules/`, `.github/copilot-instructions.md`, `.cursor/rules/`, or similar instruction copies. Personal, uncommitted variants also change what a tool reads: a local `CLAUDE.local.md` stops Claude Code from reading `AGENTS.md` unless its **Project instructions** setting is `claude-md-and-agents-md`, and a local `AGENTS.override.md` replaces Codex's view of that directory.\nA tool that reads `AGENTS.md` can still be misconfigured by user or organization settings outside the repository. Report such limits instead of adding repository copies.\n"
-  },
-  {
-    "id": "repository/docs/architecture/agent-instructions",
-    "title": "Agent Instructions and Tool Compatibility",
-    "group": "Architecture",
-    "kind": "repository",
-    "heading": "Enforcement",
-    "anchor": "enforcement",
-    "text": "Enforcement\n`pnpm agents:check`, part of `pnpm validate`, rejects competing instruction files, requires the Gemini adapter to set exactly `context.fileName: [\"AGENTS.md\"]`, and fails when a root-to-directory instruction chain exceeds 32 KiB. `pnpm agents:test` exercises those rules against disposable Git repositories. The check cannot prove that a tool follows the instructions; review and the repository's executable validation remain the controls.\n"
-  },
-  {
-    "id": "repository/docs/architecture/application-boundaries",
-    "title": "Application Boundaries",
-    "group": "Architecture",
-    "kind": "repository",
-    "heading": "Application Boundaries",
-    "anchor": "application-boundaries",
-    "text": "Application Boundaries\n[Documentation index](../README.md) · [Repository placement](repository-structure.md) · [Dependency rules](dependency-rules.md)\nApplications are executable boundaries with explicit ownership; sharing a monorepo does not merge their runtime, trust, or persistence responsibilities. This page owns runtime separation and composition. [ADR-0004](../adr/0004-select-fastify-as-the-backend-http-framework.md) governs the API adapter and [ADR-0008](../adr/0008-select-react-vite-and-tanstack-for-web-applications.md) the web stack.\n"
-  },
-  {
-    "id": "repository/docs/architecture/application-boundaries",
-    "title": "Application Boundaries",
-    "group": "Architecture",
-    "kind": "repository",
-    "heading": "Types of Boundaries",
-    "anchor": "types-of-boundaries",
-    "text": "Types of Boundaries\nBoundary\nRequired reasoning\nRuntime/process\nSeparate processes are distributed participants even when deployed together. Use explicit protocols and account for network failure, timeouts, partial results, retries, and duplicate requests. Remote operations are not local function calls.\nDeployment/distribution\nVersions may coexist. Define supported old/new combinations and migration requirements under [compatibility policy](versioning-and-compatibility.md).\nTrust\nValidate data crossing security contexts, including external-provider responses. Client applications remain untrusted regardless of repository proximity.\nPersistence\nAccess follows explicit application/domain ownership. A shared database client does not authorize every module to access every table.\nApplications must not import another application's internal implementation. Share genuinely common capabilities through public package APIs and communicate through deliberate runtime contracts. A package must not become an indirect way to bypass another application's boundary.\n"
-  },
-  {
-    "id": "repository/docs/architecture/application-boundaries",
-    "title": "Application Boundaries",
-    "group": "Architecture",
-    "kind": "repository",
-    "heading": "Backend API Application",
-    "anchor": "backend-api-application",
-    "text": "Backend API Application\nThe implemented `apps/api` uses Fastify and Pino. It owns HTTP parsing/validation, authentication integration, authorization enforcement, correlation, transport error mapping, application orchestration, dependency composition, telemetry, and health endpoints. Plugins organize runtime integration; they do not define business domains.\nKeep HTTP requests/responses, status codes, headers, cookies, and framework concepts at the transport boundary unless the operation is inherently transport-specific. Map validated application input to business operations and map their outcomes back to public responses. Exposing a rule through HTTP does not make it transport logic.\nThe API is an executable application, not a shared backend library. If another runtime needs the same business capability, establish shared ownership explicitly instead of importing API internals. Each [API module](../../apps/api/README.md#modules) owns its capability inside the API.\n"
   }
 ]

@@ -35,7 +35,9 @@ export type ApiOperation = Readonly<{
     body?: TSchema;
     response: Readonly<Record<number, TSchema>>;
   }>;
-  responseContentTypes?: Readonly<Record<number, "text/plain">>;
+  responseContentTypes?: Readonly<
+    Record<number, "text/plain" | "application/octet-stream">
+  >;
   expectedErrors?: readonly string[];
 }>;
 

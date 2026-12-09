@@ -197,6 +197,8 @@
 .mns-session-list a:hover, .mns-session-list a[aria-current="true"] { background: var(--selected); }
 .mns-session-list small, .mns-record small { color: var(--muted); }
 .mns-record, .mns-conversation li { padding: 0.64rem; margin-block: 0.4rem; border: 1px solid var(--border); border-radius: 6px; }
+.mns-session-actions { flex-wrap: wrap; }
+.mns-conversation .ui-button { margin-top: 0.4rem; }
 .mns-conversation li.outbound { margin-left: min(2rem, 5vw); background: var(--surface-muted); }
 .mns-conversation li.inbound { margin-right: min(2rem, 5vw); }
 .mns-user-text { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -125,6 +125,16 @@ export const whatsAppModule: ApiModule = {
           config: whatsappAdmin,
           evidence,
           supportContact: whatsappConversation?.supportContact,
+          readAttachment: config.outbound
+            ? createWhatsAppMediaReader(
+                config.phoneNumberId,
+                config.outbound,
+                fetch,
+                {
+                  recovery: true,
+                },
+              )
+            : undefined,
           verifyTicket: glpi?.verifyTicketDraftReference,
         });
         if (whatsappConversation && config.outbound && glpi) {

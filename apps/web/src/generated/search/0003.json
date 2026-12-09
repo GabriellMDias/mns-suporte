@@ -1,5 +1,159 @@
 [
   {
+    "id": "database/whatsapp_verified_identities",
+    "title": "whatsapp_verified_identities",
+    "group": "WhatsApp employee verification",
+    "kind": "database",
+    "text": "{\"name\":\"whatsapp_verified_identities\",\"description\":\"Current proof associating a signed WhatsApp sender with a GLPI identity.\",\"owner\":\"WhatsApp employee verification\",\"classification\":\"RESTRICTED\",\"lifecycle\":\"Each sender can verify independently for the same GLPI user. A new proof issues a fresh link ID. Proof expires after thirty days or on administrative revocation.\",\"columns\":[{\"Column\":\"scope_key\",\"PostgreSQL type\":\"text\",\"Nullable\":\"no\",\"Default\":\"—\",\"Classification\":\"RESTRICTED\",\"Meaning\":\"Stable hash of the business phone ID and preferred sender identity.\",\"Null meaning\":\"—\",\"Unit\":\"—\"},{\"Column\":\"glpi_user_id\",\"PostgreSQL type\":\"bigint\",\"Nullable\":\"no\",\"Default\":\"—\",\"Classification\":\"RESTRICTED\",\"Meaning\":\"GLPI directory identity established by mailbox verification or a matching directory phone.\",\"Null meaning\":\"—\",\"Unit\":\"—\"},{\"Column\":\"verified_at\",\"PostgreSQL type\":\"timestamp(3) with time zone\",\"Nullable\":\"no\",\"Default\":\"—\",\"Classification\":\"INTERNAL\",\"Meaning\":\"Time the current proof was recorded.\",\"Null meaning\":\"—\",\"Unit\":\"—\"},{\"Column\":\"expires_at\",\"PostgreSQL type\":\"timestamp(3) with time zone\",\"Nullable\":\"no\",\"Default\":\"—\",\"Classification\":\"INTERNAL\",\"Meaning\":\"Time after which the link cannot authorize work.\",\"Null meaning\":\"—\",\"Unit\":\"—\"},{\"Column\":\"link_id\",\"PostgreSQL type\":\"uuid\",\"Nullable\":\"no\",\"Default\":\"gen_random_uuid()\",\"Classification\":\"INTERNAL\",\"Meaning\":\"Opaque administrative identifier for the current verification. Changes on re-verification to fence stale actions.\",\"Null meaning\":\"—\",\"Unit\":\"—\"},{\"Column\":\"phone_last_four\",\"PostgreSQL type\":\"text\",\"Nullable\":\"yes\",\"Default\":\"—\",\"Classification\":\"CONFIDENTIAL\",\"Meaning\":\"Last four digits of the number supplied by a signed WhatsApp message.\",\"Null meaning\":\"Meta did not supply a phone number or no eligible historical message was retained.\",\"Unit\":\"—\"},{\"Column\":\"revoked_at\",\"PostgreSQL type\":\"timestamp(3) with time zone\",\"Nullable\":\"yes\",\"Default\":\"—\",\"Classification\":\"INTERNAL\",\"Meaning\":\"Time at which IT revoked this verification.\",\"Null meaning\":\"The verification was not revoked.\",\"Unit\":\"—\"},{\"Column\":\"revoked_by\",\"PostgreSQL type\":\"uuid\",\"Nullable\":\"yes\",\"Default\":\"—\",\"Classification\":\"CONFIDENTIAL\",\"Meaning\":\"Verified administration principal that first revoked the current link.\",\"Null meaning\":\"The current verification has no administrative revocation.\",\"Unit\":\"—\"}],\"constraints\":[{\"Object\":\"whatsapp_verified_identities_expiration\",\"Physical definition\":\"CHECK ((expires_at > verified_at))\",\"Purpose\":\"Requires verification to precede expiration.\"},{\"Object\":\"whatsapp_verified_identities_phone_suffix\",\"Physical definition\":\"CHECK ((phone_last_four ~ '^[0-9]{4}$'::text))\",\"Purpose\":\"Allows only a four-digit display suffix.\"},{\"Object\":\"whatsapp_verified_identities_pkey\",\"Physical definition\":\"PRIMARY KEY (scope_key)\",\"Purpose\":\"Maintains one current verified GLPI identity for a WhatsApp sender scope.\"},{\"Object\":\"whatsapp_verified_identities_revocation\",\"Physical definition\":\"CHECK ((((revoked_at IS NULL) AND (revoked_by IS NULL)) OR ((revoked_at IS NOT NULL) AND (revoked_by IS NOT NULL) AND (revoked_at >= verified_at))))\",\"Purpose\":\"Requires an attributable and chronologically valid revocation.\"},{\"Object\":\"whatsapp_verified_identities_user\",\"Physical definition\":\"CHECK ((glpi_user_id > 0))\",\"Purpose\":\"Requires a positive GLPI directory identity.\"},{\"Object\":\"whatsapp_verified_identities_link_id_key\",\"Physical definition\":\"CREATE UNIQUE INDEX whatsapp_verified_identities_link_id_key ON public.whatsapp_verified_identities USING btree (link_id)\",\"Purpose\":\"Identifies each current verification with an opaque unique identifier.\"},{\"Object\":\"whatsapp_verified_identities_user_links_idx\",\"Physical definition\":\"CREATE INDEX whatsapp_verified_identities_user_links_idx ON public.whatsapp_verified_identities USING btree (glpi_user_id, link_id)\",\"Purpose\":\"Finds each independently verified WhatsApp sender associated with a GLPI user.\"}]}"
+  },
+  {
+    "id": "components/Button",
+    "title": "Button",
+    "group": "Actions",
+    "kind": "component",
+    "text": "{\"name\":\"Button\",\"category\":\"Actions\",\"scope\":\"shared\",\"owner\":\"Web UI\",\"summary\":\"A native action button with explicit variants and safe pending behavior.\",\"usage\":\"Use for actions. Use a link for navigation. Keep a visible accessible name; choose type=submit explicitly inside forms. Native button props and refs are forwarded.\",\"accessibility\":\"Uses a native button and visible focus. Pending disables activation and sets aria-busy; preserve meaningful button text while work is pending.\",\"props\":[{\"name\":\"children\",\"type\":\"ReactNode\",\"meaning\":\"Visible action name or content with an equivalent accessible name.\",\"required\":true},{\"name\":\"type\",\"type\":\"button | submit | reset\",\"meaning\":\"Native form behavior; the safe default does not submit a form.\",\"required\":false,\"default\":\"button\"},{\"name\":\"variant\",\"type\":\"primary | secondary\",\"meaning\":\"Semantic action emphasis, styled through product-owned tokens.\",\"required\":false,\"default\":\"secondary\"},{\"name\":\"pending\",\"type\":\"boolean\",\"meaning\":\"Disables activation and exposes aria-busy while the caller owns pending work.\",\"required\":false,\"default\":\"false\"},{\"name\":\"…buttonProps\",\"type\":\"ComponentPropsWithRef<\\\"button\\\">\",\"meaning\":\"Native props such as disabled, onClick, className, ref and ARIA attributes are forwarded.\"}],\"states\":[\"Default and primary\",\"Hover and keyboard focus\",\"Disabled\",\"Pending\",\"Product token override\"],\"examples\":[{\"id\":\"button-states\",\"label\":\"Action states and product styling\",\"description\":\"Local actions, disabled and pending states, and a scoped token override.\",\"code\":\"<Button variant=\\\"primary\\\" onClick={save}>Save</Button>\\n<Button pending>Saving…</Button>\",\"live\":true}],\"id\":\"Button\",\"exportName\":\"Button\",\"source\":\"apps/web/src/components.tsx\",\"metadataSource\":\"apps/web/src/components.docs.json\"}"
+  },
+  {
+    "id": "components/ErrorNotice",
+    "title": "ErrorNotice",
+    "group": "Feedback",
+    "kind": "component",
+    "text": "{\"name\":\"ErrorNotice\",\"category\":\"Feedback\",\"scope\":\"composed\",\"owner\":\"Web UI\",\"summary\":\"Displays a public API failure message and an optional reload action.\",\"props\":[{\"name\":\"error\",\"type\":\"unknown\",\"meaning\":\"Mapped through the shared public failure-message boundary.\"},{\"name\":\"operation\",\"type\":\"read | create | write\",\"meaning\":\"Selects the failure wording; failed or lost writes are reported as unknown outcomes. Defaults to read.\"},{\"name\":\"messages\",\"type\":\"Record<string, string> (optional)\",\"meaning\":\"Module-specific wording for its own stable error codes.\"},{\"name\":\"onReload\",\"type\":\"() => void\",\"meaning\":\"Optional recovery action when current data can be refreshed.\"},{\"name\":\"reloadLabel\",\"type\":\"string (optional)\",\"meaning\":\"Accessible name of the reload action; defaults to Reload.\"}],\"states\":[\"Failure message\",\"Failure message with reload action\"],\"accessibility\":\"Uses role=alert so the failure is announced; the optional reload control is a native button.\",\"usage\":\"Pass the original error to preserve stable-code mapping. Offer reload only when the current data can be refreshed, and never imply that an unknown write outcome failed.\",\"examples\":[{\"id\":\"unavailable-reload\",\"label\":\"Unavailable service with reload\",\"description\":\"A synthetic SERVICE_UNAVAILABLE response; no live request is involved.\",\"live\":true}],\"id\":\"ErrorNotice\",\"exportName\":\"ErrorNotice\",\"source\":\"apps/web/src/components.tsx\",\"metadataSource\":\"apps/web/src/components.docs.json\"}"
+  },
+  {
+    "id": "components/TextField",
+    "title": "TextField",
+    "group": "Inputs",
+    "kind": "component",
+    "text": "{\"name\":\"TextField\",\"category\":\"Inputs\",\"scope\":\"composed\",\"owner\":\"Web UI\",\"summary\":\"A labeled native input with linked hints and validation messages.\",\"usage\":\"Use for a single native input with a persistent label. The caller owns value, validation and submission. Keep domain-specific validation and credentials in the feature; use other native controls for multiline text or selection.\",\"accessibility\":\"Associates label and input through a stable id; links hint and error descriptions and sets aria-invalid for errors. Native required, disabled, ref and keyboard behavior are preserved. The feature owns dynamic error summaries or announcements.\",\"props\":[{\"name\":\"type\",\"type\":\"Text-entry native input types\",\"meaning\":\"Supports text, email, password, search, tel, url, number and native date/time inputs. Use separate native controls for checkbox, radio, file, range or other selection behavior.\",\"required\":false,\"default\":\"text\"},{\"name\":\"label\",\"type\":\"string\",\"meaning\":\"Persistent accessible label; a placeholder cannot replace it.\",\"required\":true},{\"name\":\"id\",\"type\":\"string\",\"meaning\":\"Optional DOM id; a stable useId value is generated when absent.\",\"required\":false,\"default\":\"Generated with useId\"},{\"name\":\"hint\",\"type\":\"string\",\"meaning\":\"Optional help linked to the input through aria-describedby.\",\"required\":false},{\"name\":\"error\",\"type\":\"string\",\"meaning\":\"Caller-owned validation message linked to the input; also marks it invalid.\",\"required\":false},{\"name\":\"…inputProps\",\"type\":\"ComponentPropsWithRef<\\\"input\\\">\",\"meaning\":\"Native value/defaultValue, onChange, type, required, disabled, className, ref and ARIA props are forwarded. Existing aria-describedby references are retained.\"}],\"states\":[\"Empty and populated\",\"Hint\",\"Validation error\",\"Required\",\"Disabled\",\"Keyboard focus\"],\"examples\":[{\"id\":\"text-field-states\",\"label\":\"Labeled input and validation\",\"description\":\"Synthetic form input with a hint, validation message and disabled state.\",\"code\":\"<TextField label=\\\"Name\\\" hint=\\\"Shown to your colleagues.\\\" required />\\n<TextField label=\\\"Email\\\" type=\\\"email\\\" error=\\\"Enter an email address.\\\" />\",\"live\":true}],\"id\":\"TextField\",\"exportName\":\"TextField\",\"source\":\"apps/web/src/components.tsx\",\"metadataSource\":\"apps/web/src/components.docs.json\"}"
+  },
+  {
+    "id": "repository/AGENTS",
+    "title": "Repository Instructions",
+    "group": "Agent instructions",
+    "kind": "repository",
+    "heading": "Repository Instructions",
+    "anchor": "repository-instructions",
+    "text": "Repository Instructions\nThese instructions apply to every human contributor and AI coding agent, whatever tool is used. `AGENTS.md` files are the only repository instruction source; tool-specific files may only help a tool discover them ([agent instructions](docs/architecture/agent-instructions.md)).\n"
+  },
+  {
+    "id": "repository/AGENTS",
+    "title": "Repository Instructions",
+    "group": "Agent instructions",
+    "kind": "repository",
+    "heading": "Global invariants",
+    "anchor": "global-invariants",
+    "text": "Global invariants\nThe repository is the primary source of truth. Keep implementation, schemas, contracts, tests, documentation, and generated artifacts consistent. Do not invent undocumented behavior or treat planned directories and capabilities as implemented.\nUse English for source, identifiers, comments, documentation, commit-facing artifacts, database/API descriptions, logs, error codes, tests, scripts, and tooling, except where product localization or external data explicitly requires another language.\nInspect relevant files and existing patterns before editing. Make the smallest coherent change, preserve unrelated work, and explain assumptions that cannot be verified. Prefer the least irreversible solution when uncertain.\nBefore implementing equivalent UI, inspect existing shared and feature components, metadata and tests under [component reuse practices](docs/architecture/web-components.md#inspect-before-implementing). Reuse matching responsibilities without premature abstraction or speculative component proliferation.\nRespect architectural boundaries and accepted ADRs. Search for an existing equivalent before introducing abstractions, dependencies, or cross-layer relationships. Shared code must represent shared meaning. Report architectural conflicts rather than silently bypassing them; significant new decisions require an ADR.\nKeep one canonical source where practical. Change sources and regenerate derived artifacts instead of hand-editing generated references. Reviewed SQL migrations follow their separate authorship and release rules.\nPreserve [documentation audiences and build isolation](docs/architecture/living-documentation.md#documentation-audiences-and-publication). Internal engineering knowledge remains available in the repository and local portal; product/public documentation requires its own approved sources and application-owned presentation.\nUpdate tests and affected documentation when behavior changes. Never weaken validation, typing, tests, security, or observability merely to make a change pass. Verify at the appropriate boundary and report remaining errors or unavailable checks honestly.\nTreat external input as untrusted. Preserve secure defaults and server-side enforcement. Never commit or log secrets, expose internal stack traces to end users, or disable controls for convenience. Expected failures must be explicit and unexpected failures observable.\nFor implementation work, follow and maintain this repository's implementation plan and human-action checklist, linked from the README's [Current state](README.md#current-state). Update affected task/phase statuses, evidence, and dependencies as work progresses and before handoff; record and surface human blockers instead of silently skipping them. Neither document authorizes work beyond the current task.\n"
+  },
+  {
+    "id": "repository/AGENTS",
+    "title": "Repository Instructions",
+    "group": "Agent instructions",
+    "kind": "repository",
+    "heading": "Commands and current state",
+    "anchor": "commands-and-current-state",
+    "text": "Commands and current state\nThe pnpm workspace, local validation tooling, CI configuration, the API runtime with composable modules and PostgreSQL support, generated OpenAPI/SDK, the `apps/web` application shell, the Living Documentation Portal, and project-derivation commands exist. The README's Current state section says which modules this repository composes. A concrete authentication provider has not been selected. Use Node.js 24.13.0 and pnpm 11.25.0; run `pnpm install --frozen-lockfile` to install dependencies and `pnpm validate` before considering substantial work complete. Use [setup](docs/setup.md) for local environment loading and startup. Run individual checks through the scripts in `package.json`. See [validation availability and responsibilities](docs/validation.md) and [CI status](docs/architecture/continuous-integration.md); do not claim a remote check or future capability has run without evidence.\n"
+  },
+  {
+    "id": "repository/AGENTS",
+    "title": "Repository Instructions",
+    "group": "Agent instructions",
+    "kind": "repository",
+    "heading": "Conditional reading routes",
+    "anchor": "conditional-reading-routes",
+    "text": "Conditional reading routes\nRead the policies and ADRs relevant to the change; use their task links to reach the applicable sections. Do not load the entire documentation tree by default. Before editing a directory, read every applicable nested `AGENTS.md` even if your tool did not load it automatically; closer instructions add local requirements without removing global invariants.\nChange\nStart here\nFind current policy or selected technology\n[Task index](docs/README.md), [technology map](docs/architecture/technology-decisions.md), [ADR index](docs/adr/README.md)\nContributor workflow, dependencies, documentation, or generated artifacts\n[Contributing](docs/contributing.md)\nInternal portal, product help, public documentation, or documentation distribution\n[Living documentation](docs/architecture/living-documentation.md)\nReact components, reuse, component catalog, styling, or themes\n[Component architecture and design practices](docs/architecture/web-components.md)\nPlacement, applications, shared packages, or imports\n[Repository structure](docs/architecture/repository-structure.md), [application boundaries](docs/architecture/application-boundaries.md), [dependency rules](docs/architecture/dependency-rules.md)\nDatabase schema or migration\n[Database principles](docs/database/principles.md), [migrations](docs/database/migrations.md), [schema documentation](docs/database/schema-documentation.md)\nConcurrent writes, retries, or delivery\n[Transactions](docs/database/transactions-and-concurrency.md), [delivery and side effects](docs/architecture/delivery-and-side-effects.md)\nAPI or shared contract\n[API principles](docs/api/principles.md), [error contract](docs/api/error-contract.md), [API versioning](docs/api/versioning.md)\nConfiguration, compatibility, tests, or CI\n[Configuration](docs/architecture/configuration.md), [compatibility](docs/architecture/versioning-and-compatibility.md), [testing](docs/architecture/testing-strategy.md), [CI](docs/architecture/continuous-integration.md)\nTelemetry or failure handling\n[Observability](docs/reliability/observability.md), [error handling](docs/architecture/error-handling.md), [redaction](docs/security/telemetry-redaction.md)\nSensitive data, identity, permissions, production, or incidents\n[Security routes](docs/README.md#security-and-operations)\nADRs or operational procedures\n[ADR authoring](docs/adr/authoring.md), [runbook authoring](docs/runbooks/authoring.md)\nAgent tooling or instruction files\n[Agent instructions](docs/architecture/agent-instructions.md)\nStarting a project from Orion, project identity, Orion provenance, or Orion upgrades\n[Project derivation](docs/project-derivation.md)\nBefore editing migration history, verify release status; uncertain history is immutable until verified. A runbook does not grant production authority. Finish by reviewing the diff for unintended changes and applying the [completion criteria](docs/contributing.md#change-workflow).\n"
+  },
+  {
+    "id": "repository/apps/api/AGENTS",
+    "title": "API-local Instructions",
+    "group": "Agent instructions",
+    "kind": "repository",
+    "heading": "API-local Instructions",
+    "anchor": "api-local-instructions",
+    "text": "API-local Instructions\nRead [the runtime guide](README.md) for source locations, local commands, and the module contract. Read the nested `AGENTS.md` of a module before changing it. Global repository instructions still apply.\nPreserve `src/main.ts` ordering: parse configuration, initialize Pino/OpenTelemetry, then dynamically load Fastify and compose `src/app.ts` before listening. Instrumented infrastructure depends on this order.\nKeep `src/config.ts` as the runtime environment parser. Change schemas and reference metadata together; client-eligible values must pass explicitly through `clientConfigFrom`.\nShared runtime files never import a module. A module implements the `ApiModule` contract in `src/module.ts` and is composed only in `src/modules.ts`; it owns its contracts, errors, routes, persistence adapter, Prisma model file under `prisma/schema/`, metadata under `prisma/metadata/`, runtime grants under `prisma/runtime-grants/`, migrations, tests, and optional process smoke under `scripts/smoke/`.\nKeep TypeBox wire schemas/routes at the Fastify boundary. Domain rules and application operations remain independent of Fastify and Prisma; the adapter owns PostgreSQL and conditional writes.\nKeep Prisma schema, reviewed SQL, and semantic metadata coherent under [migration](../../docs/database/migrations.md) and [schema-documentation](../../docs/database/schema-documentation.md) policies. The Prisma CLI alone receives `ORION_MIGRATION_DATABASE_URL`; runtime uses `ORION_DATABASE_URL`.\nGenerate the ignored Prisma client with root `pnpm db:generate`. For tracked references, follow the [artifact workflow](../../docs/architecture/backend-execution-and-generated-artifacts.md); root `pnpm references:check` includes fresh migrated PostgreSQL and SDK drift checks.\nUse allowlisted diagnostics under [redaction policy](../../docs/security/telemetry-redaction.md). Do not attach request bodies, raw URLs, headers, configuration objects, or arbitrary exception messages to logs/spans. Expected failures are explicit; unexpected failures have one authoritative diagnostic event.\nRun focused API `test`, `typecheck`, and `build` scripts as applicable, then root `pnpm validate` before substantial-work handoff. Report unavailable checks honestly.\n"
+  },
+  {
+    "id": "repository/apps/api/README",
+    "title": "API Runtime",
+    "group": "Workspace guides",
+    "kind": "repository",
+    "heading": "API Runtime",
+    "anchor": "api-runtime",
+    "text": "API Runtime\n[Setup](../../docs/setup.md) · [API principles](../../docs/api/principles.md) · [OpenAPI](../../docs/generated/api/openapi.json) · [Validation](../../docs/validation.md)\nThe Fastify API runtime provides configuration, structured logging and tracing, health/lifecycle behavior, the public error envelope, optional PostgreSQL access through Prisma, and optional bearer access-token verification. Product capabilities are [modules](#modules) composed in [`src/modules.ts`](src/modules.ts). The [web application](../web/README.md) consumes the generated API contract through the workspace SDK package (`packages/sdk`). The foundation verifies JWT access tokens. The product also composes a [same-origin operator console session](../../docs/runbooks/web-operations.md) for a single account.\n"
+  },
+  {
+    "id": "repository/apps/api/README",
+    "title": "API Runtime",
+    "group": "Workspace guides",
+    "kind": "repository",
+    "heading": "Find the owning implementation",
+    "anchor": "find-the-owning-implementation",
+    "text": "Find the owning implementation\nConcern\nSource\nConfiguration and process composition\n[`src/config.ts`](src/config.ts), [`src/main.ts`](src/main.ts)\nHTTP boundary, lifecycle, and failures\n[`src/app.ts`](src/app.ts), [`src/lifecycle.ts`](src/lifecycle.ts), [`src/errors.ts`](src/errors.ts)\nModule contract and composition\n[`src/module.ts`](src/module.ts), [`src/modules.ts`](src/modules.ts), [`src/error-registry.ts`](src/error-registry.ts)\nDatabase client and token verification\n[`src/database.ts`](src/database.ts), [`src/authentication.ts`](src/authentication.ts)\nPrisma schema, schema meaning, and runtime grants\n[`prisma/schema/`](prisma/schema/schema.prisma), `prisma/metadata/`, `prisma/runtime-grants/`, reviewed `prisma/migrations/`\nGenerated references\n[`generate-references.ts`](scripts/generate-references.ts), [`openapi.ts`](scripts/openapi.ts), [`database-reference.ts`](scripts/database-reference.ts)\nProcess smokes\n[`scripts/smoke.mjs`](scripts/smoke.mjs) and module smokes in `scripts/smoke/`\n"
+  },
+  {
+    "id": "repository/apps/api/README",
+    "title": "API Runtime",
+    "group": "Workspace guides",
+    "kind": "repository",
+    "heading": "Modules",
+    "anchor": "modules",
+    "text": "Modules\nA module is one cohesive API capability. It implements the `ApiModule` contract in [`src/module.ts`](src/module.ts): a name, an OpenAPI tag, its requirements (`database`, `authentication`), its executable operations, its public error codes, and an `activate` function that mounts routes once its requirements are configured. Shared runtime files never import a module; [`src/modules.ts`](src/modules.ts) is the only composition point, and dependency rules enforce that boundary.\nKeep a module's files together under its name: `src/features/<module>/` for domain, application, persistence, contracts, routes, and errors; `prisma/schema/<module>.prisma` for its models; `prisma/metadata/<module>.json` for table meaning; `prisma/runtime-grants/<module>.sql` for least-privilege runtime access; a reviewed migration; tests under `test/<module>/`; and an optional emitted-process smoke at `scripts/smoke/<module>.ts`. Follow [application boundaries](../../docs/architecture/application-boundaries.md), [dependency rules](../../docs/architecture/dependency-rules.md), and the [database policies](../../docs/database/principles.md). [Orion's reference implementation](../../docs/project-derivation.md#orions-reference-implementation) is a complete example.\nOutside production, a module whose requirements are not configured stays unmounted. In production, startup fails instead, so a composed capability cannot silently disappear. Generated OpenAPI and the public error registry always include every composed module, whether or not it is configured locally.\n"
+  },
+  {
+    "id": "repository/apps/api/README",
+    "title": "API Runtime",
+    "group": "Workspace guides",
+    "kind": "repository",
+    "heading": "WhatsApp webhook",
+    "anchor": "whatsapp-webhook",
+    "text": "WhatsApp webhook\nThe WhatsApp module receives Meta callbacks at `/webhooks/whatsapp`. Development and test can run health-only with this module unconfigured. To mount it, configure restricted PostgreSQL through `ORION_DATABASE_URL` and provide the three WhatsApp settings from the [configuration reference](../../docs/generated/configuration/api.md). Generate the callback verification token locally with a cryptographically secure random generator. The app secret and phone number ID come from the Meta dashboard. Keep secrets in ignored environment files or the deployment secret store.\nThe subscription GET returns the original challenge as plain text after verifying the token. The POST computes HMAC-SHA256 over the exact request bytes before parsing JSON. Supported messages and matching outbound delivery updates for the configured number commit together before acknowledgement. Incoming message IDs deduplicate redelivery. Other numbers and unsupported events are ignored. Enable HTTPS at ingress and omit query strings from ingress logs because Meta sends the verification token in the subscription query.\nThe inbox accepts text, interactive or template button replies, images, audio and documents. It stores normalized content and media references. The runtime role can read and append inbound events, and update only the guided worker metadata. Automated retention is tracked in the [V1 plan](../../docs/project/implementation-plan.md#v1-work).\n[Meta webhook protocol](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint) · [Module source](src/features/whatsapp/module.ts) · [Database schema](prisma/schema/whatsapp.prisma)\n"
+  },
+  {
+    "id": "repository/apps/api/README",
+    "title": "API Runtime",
+    "group": "Workspace guides",
+    "kind": "repository",
+    "heading": "Reply dispatch",
+    "anchor": "reply-dispatch",
+    "text": "Reply dispatch\n`WHATSAPP_ACCESS_TOKEN` enables the outbox worker when the webhook and PostgreSQL are configured. It uses the pinned Graph API version from `WHATSAPP_GRAPH_API_VERSION`. The credential belongs in the deployment secret store with permission to send from the configured business number. Tests supply synthetic credentials and mock the Meta transport.\nThe conversation flow can enqueue a text or up-to-three-button reply with a stable intent UUID and its service-window deadline. The enqueue operation accepts the current database transaction so the conversation step and reply intent can commit together. It rejects an attempt to reuse the same ID for different content. Claiming a row is conditional and happens before calling Meta. The dispatch limits an attempt to four seconds and honors throttling backoff, including a longer provider retry delay. It retries only an explicit Meta throttle rejection, at most four attempts and within the reply deadline.\nA timeout, disconnected response, malformed success, provider server error or abandoned claim can leave an unknown result. The row becomes `UNCERTAIN` and stays out of dispatch until reconciled by delivery evidence. The signed delivery callback identifies the local intent through the opaque ID or the known Meta message ID. Events can arrive before the send response. Later or repeated weaker events leave confirmed delivery or read status intact. The runtime can update dispatch evidence, and the stored intent stays immutable.\nThe internal queue entry point is [outbox.ts](src/features/whatsapp/outbox.ts). The [guided conversation](#guided-whatsapp-conversation) and [closure watcher](#whatsapp-closure-notices) create delivery intents. Use test traffic until the operational controls in the [V1 plan](../../docs/project/implementation-plan.md#v1-work) are in place.\n[Meta Messages API](https://developers.facebook.com/documentation/business-messaging/whatsapp/reference/whatsapp-business-phone-number/message-api) · [Reply buttons](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/interactive-reply-buttons-messages) · [Business-scoped recipients](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-scoped-user-ids)\n"
+  },
+  {
+    "id": "repository/apps/api/README",
+    "title": "API Runtime",
+    "group": "Workspace guides",
+    "kind": "repository",
+    "heading": "GLPI integration",
+    "anchor": "glpi-integration",
+    "text": "GLPI integration\nThe server-side [GLPI client](src/integrations/glpi/client.ts) targets the REST v1 API used by the legacy support channel. Configure the base API URL, the GLPI API-client token and the scoped service-account user token together in the server environment. The [configuration reference](../../docs/generated/configuration/api.md) lists the keys. Use HTTPS for any real instance. HTTP is permitted on loopback in development and test. The transport rejects redirects.\nThe user token is sent only to `initSession`. Requests with an established session use the application token and session token. Concurrent calls share session initialization. A directory read refreshes and retries once after GLPI explicitly rejects an expired session. The runtime and reverse proxy should exclude query strings, request bodies and authentication headers from logs because directory queries carry corporate email addresses.\nDirectory lookup pages through `search/User`, verifies the entire normalized email against returned addresses, and checks the active flag. It accepts exactly one active GLPI user ID. A separate lookup checks the signed Brazilian sender number against `phone`, `phone2`, and `mobile`. A complete match to exactly one active user starts the conversation without an email prompt. Missing, ambiguous or unreadable contacts use the email challenge.\nTicket creation uses the verified GLPI requester ID and escapes the plain-text description for GLPI's HTML field. A confirmed creation includes the positive ticket ID from GLPI. The GLPI adapter uploads documents via multipart form data, then reads the ticket to confirm that it contains the returned document ID. An explicit denial is distinguishable from a timeout, lost response or malformed success after dispatch. Each adapter call sends at most one write.\nThe adapter is covered by [synthetic contract and transport tests](test/glpi/client.test.ts). The employee verification and ticket workflows are tracked in the [V1 plan](../../docs/project/implementation-plan.md#v1-work). Live testing requires the scoped service account in [PH-08](../../docs/project/human-actions.md#ph-08).\n[GLPI REST v1 reference](https://github.com/glpi-project/glpi/blob/10.0/bugfixes/apirest.md) · [GLPI User search fields](https://github.com/glpi-project/glpi/blob/10.0/bugfixes/src/User.php)\n"
+  },
+  {
+    "id": "repository/apps/api/README",
+    "title": "API Runtime",
+    "group": "Workspace guides",
+    "kind": "repository",
+    "heading": "Employee email verification",
+    "anchor": "employee-email-verification",
+    "text": "Employee email verification\nOnce WhatsApp identity is established, the menu and verification success message use the first name from the linked GLPI profile when available. Closure messages use the requester's first name. Missing profile fields or unavailable lookups leave the messages readable with a generic greeting.\nThe [identity service](src/features/whatsapp/identity-service.ts) links a signed WhatsApp sender to a GLPI user. It queries the directory only for configured corporate domains. Before prompting for email, the bot uses the signed sender number to look up the GLPI contact and opens the menu for a unique match. Other senders verify mailbox control with a code. An expired link to the same user can be renewed from a current directory match. An administratively revoked link or a link to a different GLPI user requires mailbox verification. The sender scope includes the WhatsApp business phone ID and prefers the Meta business-scoped sender ID. Phone-only senders use their phone identifier.\nOne reservation permits one SMTP submission. The code is a zero-padded string of six decimal digits and expires after ten minutes. Each challenge permits five attempts. The sender and mailbox each allow three reservations in a rolling hour. Repeated inbound message IDs cannot consume another attempt or trigger another email. Reserving a new challenge supersedes the previous one. Consuming a code and creating the verified link commit together. The link expires after thirty days.\nThe webhook stores a keyed digest for a standalone verification code and removes complete code mentions from other message text. Challenges and mailbox quotas also use keyed digests. Rotating the key invalidates pending codes and starts new mailbox quota counters. Issuing the code and querying GLPI happen outside database locks. The conversation flow must durably enqueue the same neutral acknowledgement before doing any directory or mail work. That rule keeps mailbox eligibility and SMTP outcomes out of the response. A failed or unconfirmed relay response does not cause an automatic resend. The employee can make a new request within the quota.\nConfigure the seven `IDENTITY_*` settings as a group with [GLPI](#glpi-integration). Generate the 32-byte secret with a cryptographically secure random generator and place it with the relay credentials in the server secret store. The [SMTP adapter](src/integrations/mail/verification.ts) uses implicit TLS on port 465 and requires STARTTLS on other ports, with normal certificate verification. Keep the identity service internal. The [guided conversation](#guided-whatsapp-conversation) processes signed verification events.\n[Identity integration tests](test/whatsapp/identity.test.ts) · [SMTP transport test](test/whatsapp/verification-mail.test.ts) · [Nodemailer SMTP](https://nodemailer.com/smtp)\n"
+  },
+  {
+    "id": "repository/apps/api/README",
+    "title": "API Runtime",
+    "group": "Workspace guides",
+    "kind": "repository",
+    "heading": "WhatsApp identity administration",
+    "anchor": "whatsapp-identity-administration",
+    "text": "WhatsApp identity administration\nEmployees can verify several WhatsApp accounts against the same GLPI user. Each sender has an independent proof and expiration. The operator panel lists links stored in MNS Suporte. When Meta supplies a phone number, administration displays only its last four digits.\nAfter successful email-code verification, the worker can add the signed Brazilian sender number to that GLPI user's contact record. It searches for conflicts, reads the current record, and, if the number is absent, fills the first empty field in the order `mobile`, `phone2`, and `phone` using the international format. Only the selected field is sent to GLPI. The integration needs permission to update that user record. The worker verifies the result by reading the record again and does not repeat an uncertain write. A conflict, filled fields, missing sender phone or unconfirmed write leaves the local link usable and directs the employee to IT. GLPI's v1 endpoint supplies no atomic empty-field precondition against concurrent external edits. Revoking a WhatsApp link leaves directory contact details available for manual review.\nThe IT panel lists links by GLPI user ID and revokes one link at a time using the same-origin administrator session. Bearer API callers still require the verified `whatsapp:links:read` scope for lookup and `whatsapp:links:revoke` for revocation. Expose these routes through the authorized internal ingress. The Meta callback uses its independent webhook authentication.\nRevocation records the operator in the current link, invalidates the pending WhatsApp verification challenge and withdraws the sender's ticket-notice grant. Authorization checks reject the revoked link for new work and protected outgoing messages. Work already sent to a provider can still complete. A new mailbox verification issues a different administrative link ID. For employee offboarding, disable corporate mailbox and GLPI access to prevent re-verification.\n"
+  },
+  {
+    "id": "repository/apps/api/README",
+    "title": "API Runtime",
+    "group": "Workspace guides",
+    "kind": "repository",
+    "heading": "Guided WhatsApp conversation",
+    "anchor": "guided-whatsapp-conversation",
+    "text": "Guided WhatsApp conversation\nSet `WHATSAPP_SUPPORT_CONTACT` to the approved IT mailbox or HTTPS support page to enable guided processing. It requires the [WhatsApp outbound](#reply-dispatch), [GLPI](#glpi-integration), [employee verification](#employee-email-verification), and PostgreSQL settings. With the contact unset, the API can still receive signed events for integration testing. The configured contact is available to an employee before verification and during intake.\nThe conversation offers ticket intake and consultation. Intake asks for a short title and a description. The employee can send up to five optional media items at review, inspect the title, and edit or cancel the draft before confirming. Category, location and impact use GLPI defaults, business rules and IT triage. Earlier drafts keep their description and attachments and ask for a title when needed. Review buttons carry the current draft revision. A draft belongs to its verified GLPI user and is not inherited by a different user on the same sender scope.\nConfirmation enqueues [ticket submission](#glpi-ticket-submission). Verified employees can [consult their tickets](#glpi-ticket-consultation) and opt in to [closure notices](#whatsapp-closure-notices).\nInbound events and replies use PostgreSQL. A short transaction serializes the next inbox event for one business number and commits the conversation move and its outbound reply together. The email step sends either the menu or the neutral code prompt after checking the directory. Deferred identity and consultation operations can be reclaimed after a 45-second lease. An old claim cannot finalize a newer one. The employee's verified link recovers a successful confirmation when a worker was interrupted during onboarding. Inbound events outside the customer service window are completed without applying a move or sending a reply.\n[Conversation state and prompts](src/features/whatsapp/conversation.ts) · [Processing and recovery](src/features/whatsapp/conversation-processor.ts) · [Restart and transport tests](test/whatsapp/conversation.test.ts) · [Meta customer service window](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages)\n"
+  },
+  {
     "id": "repository/apps/api/README",
     "title": "API Runtime",
     "group": "Workspace guides",
@@ -583,293 +737,5 @@
     "heading": "Negative",
     "anchor": "negative",
     "text": "Negative\nOrion adopts multiple validation tools rather than a single integrated toolchain.\nContributors and maintainers must understand the boundaries between Prettier, ESLint, TypeScript, and dependency-cruiser.\nTyped ESLint rules can materially increase lint execution time compared with syntax-only linting.\nMaintaining architecture rules requires keeping dependency-cruiser configuration consistent with architectural documentation.\nSome architectural invariants may not be expressible purely through dependency-graph analysis and may require additional validation mechanisms later.\nPrettier and ESLint may occasionally require compatibility configuration to prevent overlapping responsibilities.\nRepository-wide validation may become increasingly expensive as the monorepo grows until task caching or affected-project execution is justified.\nMaintaining one canonical validation workflow requires discipline when new tools are introduced so that important checks do not exist only as undocumented standalone commands.\n"
-  },
-  {
-    "id": "repository/docs/adr/0003-establish-repository-validation-and-architecture-enforcement",
-    "title": "ADR-0003: Establish Repository Validation and Architecture Enforcement",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Operational or Migration Impact",
-    "anchor": "operational-or-migration-impact",
-    "text": "Operational or Migration Impact\nOrion does not currently have an established validation toolchain that must be migrated.\nRepository implementation must introduce and configure:\nTypeScript compiler\nESLint\ntypescript-eslint\nPrettier\ndependency-cruiser\n\nand expose their relevant repository-level commands through pnpm scripts.\nThe repository must establish:\npnpm validate\n\nas the canonical complete validation command.\nCI, once implemented, must execute the same validation responsibilities instead of maintaining an independent repository-validation definition.\nTool versions must be pinned through the repository dependency-management mechanism established by ADR-0002.\nRoutine upgrades to TypeScript, ESLint, typescript-eslint, Prettier, or dependency-cruiser do not require a new ADR when they preserve the responsibilities and validation architecture established here.\nAdding additional checks to `pnpm validate` as already-approved repository capabilities are implemented does not require a new ADR when the additions are consistent with this decision.\nReplacing one of the primary validation mechanisms with a materially different validation architecture may require a new ADR depending on the scope and consequences of the change.\n"
-  },
-  {
-    "id": "repository/docs/adr/0003-establish-repository-validation-and-architecture-enforcement",
-    "title": "ADR-0003: Establish Repository Validation and Architecture Enforcement",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "References",
-    "anchor": "references",
-    "text": "References\nRelated ADR: [ADR-0001: Select TypeScript and Node.js as the Primary Language and Runtime](0001-select-typescript-and-nodejs-as-primary-language-and-runtime.md)\nRelated ADR: [ADR-0002: Select pnpm for Package and Workspace Management](0002-select-pnpm-for-package-and-workspace-management.md)\nRelated policy: [principles](../architecture/principles.md)\nRelated policy: [repository structure](../architecture/repository-structure.md)\nRelated policy: [application boundaries](../architecture/application-boundaries.md)\nRelated policy: [dependency rules](../architecture/dependency-rules.md)\nRelated policy: [testing strategy](../architecture/testing-strategy.md)\nRelated policy: [configuration](../architecture/configuration.md)\nRelated policy: [versioning and compatibility](../architecture/versioning-and-compatibility.md)\n"
-  },
-  {
-    "id": "repository/docs/adr/0004-select-fastify-as-the-backend-http-framework",
-    "title": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "anchor": "adr-0004-select-fastify-as-the-backend-http-framework",
-    "text": "ADR-0004: Select Fastify as the Backend HTTP Framework\n**Status:** accepted\n**Date:** 2026-09-13\n"
-  },
-  {
-    "id": "repository/docs/adr/0004-select-fastify-as-the-backend-http-framework",
-    "title": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Context",
-    "anchor": "context",
-    "text": "Context\nOrion requires a backend HTTP framework before the initial API application and its transport layer can be implemented consistently.\nThe selected framework must support projects with substantially different sizes and operational requirements, ranging from small applications to large, long-lived systems with significant traffic, domain complexity, integration surfaces, and horizontal scaling requirements.\nOrion already defines its own architectural principles, application boundaries, dependency rules, validation model, and preference for explicit composition.\nThe backend framework should therefore provide strong HTTP infrastructure without becoming the architecture of the business system itself.\nIn particular, the framework should support an architecture in which:\nHTTP framework\n    ↓\ntransport adapters\n    ↓\napplication operations\n    ↓\ndomain behavior\n\nDomain and application code should remain independent from the HTTP framework wherever practical.\nThe framework should also align with Orion's broader priorities:\nstrong runtime performance;\nlow framework overhead;\npredictable production behavior;\nexplicit request lifecycle;\nruntime validation and serialization capabilities;\nstructured logging;\nTypeScript support;\nextensibility without requiring a framework-specific application model;\nmaintainability in large codebases;\nhorizontal scalability;\neffective observability integration;\ncompatibility with machine-readable API contracts;\nminimal unnecessary abstraction;\nclear execution paths for both human contributors and AI agents.\nThe selection must not assume that a large system requires microservices or a heavyweight application framework.\nOrion intends to support modular monoliths and other incrementally scalable architectures while preserving the option to extract independently deployable components when concrete requirements justify doing so.\n"
-  },
-  {
-    "id": "repository/docs/adr/0004-select-fastify-as-the-backend-http-framework",
-    "title": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Decision",
-    "anchor": "decision",
-    "text": "Decision\nOrion will use **Fastify as its primary backend HTTP framework for Node.js applications**.\nFastify will be treated as a **transport and infrastructure adapter**, not as the architectural foundation of domain or application logic.\nThe intended dependency direction is:\nFastify\n    ↓\nHTTP adapters\n    ↓\napplication layer\n    ↓\ndomain\n\nDomain code must not depend on Fastify.\nApplication code should not depend on Fastify APIs or types except where an explicitly justified transport-specific boundary requires otherwise.\nFastify-specific concepts should remain primarily within the API application's composition root, transport adapters, plugins, hooks, and HTTP infrastructure.\nTransport-specific objects such as:\nFastifyRequest\nFastifyReply\nFastifyInstance\n\nmust not become domain entities, application contracts, or persistence models.\nHTTP adapters are responsible for translating between framework-specific transport concerns and framework-independent application inputs and outputs.\nFastify's plugin and encapsulation model may be used to organize HTTP and infrastructure concerns, but Fastify plugin boundaries will not define Orion's business-domain boundaries.\nBusiness and architectural boundaries remain governed by Orion's packages, dependency rules, domain ownership, and application architecture.\nFastify's schema-based request validation and response serialization capabilities will be used where compatible with the API contract strategy selected separately by Orion.\nThe canonical schema representation, runtime schema library, API description strategy, and SDK generation approach are intentionally not selected by this ADR.\n"
-  },
-  {
-    "id": "repository/docs/adr/0004-select-fastify-as-the-backend-http-framework",
-    "title": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Logging",
-    "anchor": "logging",
-    "text": "Logging\nOrion backend applications using Fastify will use **Pino as the default structured logging implementation for the HTTP runtime**, taking advantage of Fastify's native logging integration.\nThis decision establishes the technical logger used by the Fastify runtime but does not define Orion's complete observability policy.\nThe following remain governed by the existing reliability and security policies and by the future observability implementation decision:\ntelemetry semantics;\nrequired log fields;\ncorrelation identifiers;\ntrace and span correlation;\nsensitive-data redaction;\nlog levels;\nerror-reporting integration;\ntelemetry export;\nretention;\nobservability backend or vendor.\nApplication and domain code should not become unnecessarily coupled to Pino APIs merely because Pino is used by the HTTP runtime.\nLogging abstractions should be introduced only where they represent a genuine application responsibility rather than as wrappers created solely to hide the selected library.\n"
-  },
-  {
-    "id": "repository/docs/adr/0004-select-fastify-as-the-backend-http-framework",
-    "title": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Framework versioning",
-    "anchor": "framework-versioning",
-    "text": "Framework versioning\nThe exact Fastify and Pino versions will be pinned mechanically by repository dependency management rather than by this ADR.\nOrion should use supported, production-appropriate releases compatible with the selected Node.js LTS baseline.\nRoutine compatible framework upgrades do not require a new ADR when they preserve the architectural responsibilities established here.\n"
-  },
-  {
-    "id": "repository/docs/adr/0004-select-fastify-as-the-backend-http-framework",
-    "title": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Rationale",
-    "anchor": "rationale",
-    "text": "Rationale\nFastify provides the strongest overall fit for Orion because it combines high HTTP performance with a relatively narrow architectural responsibility.\nIt provides routing, lifecycle hooks, plugins, request validation, response serialization, structured logging integration, and other HTTP infrastructure without requiring Orion to adopt a framework-defined application architecture.\nThis distinction is important.\nOrion already defines how responsibilities, dependencies, domains, contracts, and composition should be structured. Selecting a framework that also imposes a comprehensive application architecture would create overlapping architectural systems that would need to remain synchronized.\nFastify allows Orion to retain the relationship:\nOrion\n    → defines application architecture\n\nFastify\n    → implements the HTTP boundary\n\nrather than requiring the application architecture to be expressed primarily through framework concepts.\nFastify is also designed for low framework overhead and high throughput. This supports Orion's requirement to remain suitable for applications that may eventually serve substantial workloads.\nFramework benchmark performance is not treated as a guarantee of complete application performance. Database design, external integrations, serialization, caching, application logic, infrastructure, and deployment topology commonly dominate real system performance.\nHowever, when two frameworks can satisfy the architectural requirements, lower baseline HTTP overhead is still preferable.\nFastify's request validation and response serialization model is particularly compatible with Orion's preference for explicit, machine-readable contracts.\nA future contract strategy can potentially provide schemas that drive:\ncontract definition\n    ↓\nruntime validation\n    ↓\nresponse serialization\n    ↓\nAPI description\n    ↓\ngenerated clients\n\nwithout requiring the HTTP framework itself to become the canonical contract source.\nFastify's response-schema capabilities are also valuable for security and correctness because transport responses can be constrained explicitly rather than serializing arbitrary internal objects.\nIts plugin and encapsulation model provides sufficient structure for large backend applications while remaining narrower than a complete application-framework model.\nThis allows the HTTP layer to be organized by concerns and composition without making Fastify plugins equivalent to business domains.\nPino is selected as the default HTTP-runtime logger because Fastify integrates with it directly and because it provides structured logging with low overhead.\nUsing the framework's native logging path reduces unnecessary integration complexity.\nThe selection does not mean application architecture should expose Pino throughout the codebase. Logging semantics and cross-cutting observability behavior remain separate architectural concerns.\nThe decision accepts that Fastify provides less built-in application structure than frameworks such as NestJS.\nOrion must therefore supply the conventions that NestJS would otherwise provide through modules, dependency injection, controllers, providers, guards, pipes, and interceptors.\nThis is an intentional tradeoff.\nThose conventions are already part of Orion's responsibility as an engineering foundation, and keeping them independent from the HTTP framework reduces framework lock-in and keeps domain and application code easier to understand, test, and reuse outside HTTP contexts.\n"
-  },
-  {
-    "id": "repository/docs/adr/0004-select-fastify-as-the-backend-http-framework",
-    "title": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Alternatives Considered",
-    "anchor": "alternatives-considered",
-    "text": "Alternatives Considered\n"
-  },
-  {
-    "id": "repository/docs/adr/0004-select-fastify-as-the-backend-http-framework",
-    "title": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "NestJS with Fastify",
-    "anchor": "nestjs-with-fastify",
-    "text": "NestJS with Fastify\nNestJS provides a comprehensive backend application framework with modules, dependency injection, controllers, providers, guards, pipes, interceptors, exception filters, decorators, and extensive ecosystem integration.\nUsing NestJS with its Fastify adapter would retain much of Fastify's HTTP infrastructure while providing substantially more application structure.\nNestJS is a strong option for large backend systems and was not rejected because of scalability limitations.\nIt was not selected because Orion already intends to define the architectural conventions that NestJS normally provides.\nAdopting NestJS would introduce a second application-architecture model alongside Orion's own package boundaries, dependency graph, composition rules, and domain structure.\nThe repository would then need to maintain consistency between concepts such as:\nOrion package/domain boundaries\n\nand:\nNestJS module/provider boundaries\n\nNestJS decorators and dependency-injection semantics could also propagate into application code and increase coupling between business logic and the framework unless carefully constrained.\nThe additional framework machinery provides real value when the framework itself is expected to establish application conventions.\nFor Orion, that responsibility belongs primarily to Orion.\nFastify therefore provides the required HTTP capabilities while leaving application architecture more explicitly under Orion's control.\n"
-  },
-  {
-    "id": "repository/docs/adr/0004-select-fastify-as-the-backend-http-framework",
-    "title": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Express",
-    "anchor": "express",
-    "text": "Express\nExpress provides a mature, widely adopted, minimal HTTP framework with a large ecosystem and straightforward middleware model.\nIts simplicity and familiarity make it suitable for many applications.\nIt was not selected because Orion would need to assemble more of its backend foundation independently, including consistent validation, serialization, structured logging integration, and other HTTP conventions.\nFastify provides these capabilities as a more cohesive framework while retaining a relatively narrow architectural responsibility.\nFastify also provides lower baseline HTTP overhead and stronger alignment with schema-driven request validation and response serialization.\nFor a new Orion foundation without legacy Express constraints, Express does not provide a material advantage sufficient to outweigh those differences.\n"
-  },
-  {
-    "id": "repository/docs/adr/0004-select-fastify-as-the-backend-http-framework",
-    "title": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Hono",
-    "anchor": "hono",
-    "text": "Hono\nHono provides a small, TypeScript-oriented framework built around Web Standards and supports multiple JavaScript runtimes and deployment environments.\nIt offers strong performance, a compact API, and considerable portability.\nIt was not selected because Orion has already established Node.js as its primary backend runtime.\nHono's cross-runtime portability therefore provides less architectural value for Orion than it would for a system intentionally targeting multiple JavaScript runtimes or edge platforms.\nFastify provides a more Node.js-focused backend ecosystem and stronger alignment with Orion's expected requirements around schema-based validation, response serialization, structured logging, plugin encapsulation, and long-lived server applications.\nHono may still be appropriate for a specialized future application where Web Standards portability or a different execution environment provides concrete value.\n"
-  },
-  {
-    "id": "repository/docs/adr/0004-select-fastify-as-the-backend-http-framework",
-    "title": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Consequences",
-    "anchor": "consequences",
-    "text": "Consequences\n"
-  },
-  {
-    "id": "repository/docs/adr/0004-select-fastify-as-the-backend-http-framework",
-    "title": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Positive",
-    "anchor": "positive",
-    "text": "Positive\nOrion backend applications receive a high-performance HTTP foundation with relatively low framework overhead.\nFastify remains primarily an HTTP and infrastructure concern rather than defining the business architecture.\nDomain code can remain plain TypeScript without Fastify dependencies.\nApplication operations can remain reusable outside HTTP execution paths.\nFramework-specific request and response objects are prevented from becoming general application models.\nThe architecture remains suitable for both small APIs and large backend systems.\nBackend instances can scale horizontally without requiring a framework change solely because traffic increases.\nFastify's schema capabilities align well with Orion's future machine-readable contract strategy.\nExplicit response serialization can improve correctness and reduce accidental exposure of internal fields.\nFastify's plugin and encapsulation system provides organization for large transport and infrastructure layers.\nPino provides structured HTTP logging through Fastify's native integration.\nThe framework does not require Orion to adopt a framework-specific dependency-injection container.\nExecution paths remain comparatively explicit, which benefits debugging, testing, human comprehension, and AI-agent reasoning.\nThe application architecture remains less coupled to the HTTP framework than it would with a more comprehensive application framework.\n"
-  },
-  {
-    "id": "repository/docs/adr/0004-select-fastify-as-the-backend-http-framework",
-    "title": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Negative",
-    "anchor": "negative",
-    "text": "Negative\nFastify provides fewer built-in application-architecture conventions than NestJS.\nOrion must define and enforce its own composition, dependency injection, lifecycle, authorization integration, transport mapping, and application-organization conventions where necessary.\nContributors familiar with NestJS may initially miss its modules, providers, decorators, guards, pipes, and dependency-injection container.\nGreater architectural freedom can lead to inconsistent application structure if Orion's boundaries and reference patterns are not mechanically enforced.\nFastify plugins can be misused as business-module boundaries if their infrastructure role is not kept explicit.\nFastify-specific APIs still create framework coupling inside the HTTP adapter layer.\nSome third-party Node.js libraries or examples may target Express or NestJS more directly.\nSchema-driven validation and serialization require discipline to remain aligned with canonical API contracts.\nPino becomes an implementation dependency of the backend runtime even though application and domain code should remain minimally coupled to it.\n"
-  },
-  {
-    "id": "repository/docs/adr/0004-select-fastify-as-the-backend-http-framework",
-    "title": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Operational or Migration Impact",
-    "anchor": "operational-or-migration-impact",
-    "text": "Operational or Migration Impact\nOrion does not currently have an established backend HTTP implementation that must be migrated.\nThe initial API application will therefore be implemented directly on Fastify.\nRepository architecture enforcement should prevent Fastify-specific imports from entering framework-independent layers where such dependencies are prohibited.\nThe backend composition root will be responsible for assembling Fastify, transport adapters, application dependencies, infrastructure implementations, and runtime concerns.\nFastify and Pino versions must be pinned using the package-management strategy established by ADR-0002.\nBackend validation must participate in the canonical repository workflow established by ADR-0003.\nRoutine compatible upgrades of Fastify or Pino do not require a new ADR when they preserve the responsibilities and architectural boundaries described here.\nReplacing Fastify as Orion's primary backend HTTP framework would be an architectural change and should supersede this ADR.\nIntroducing NestJS or another application framework for a specialized future application does not necessarily supersede this ADR if that application has a concrete requirement and the exception is explicitly scoped and documented.\n"
-  },
-  {
-    "id": "repository/docs/adr/0004-select-fastify-as-the-backend-http-framework",
-    "title": "ADR-0004: Select Fastify as the Backend HTTP Framework",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "References",
-    "anchor": "references",
-    "text": "References\nRelated ADR: [ADR-0001: Select TypeScript and Node.js as the Primary Language and Runtime](0001-select-typescript-and-nodejs-as-primary-language-and-runtime.md)\nRelated ADR: [ADR-0002: Select pnpm for Package and Workspace Management](0002-select-pnpm-for-package-and-workspace-management.md)\nRelated ADR: [ADR-0003: Establish Repository Validation and Architecture Enforcement](0003-establish-repository-validation-and-architecture-enforcement.md)\nRelated policy: [principles](../architecture/principles.md)\nRelated policy: [application boundaries](../architecture/application-boundaries.md)\nRelated policy: [dependency rules](../architecture/dependency-rules.md)\nRelated policy: [error handling](../architecture/error-handling.md)\nRelated policy: [configuration](../architecture/configuration.md)\nRelated policy: [logging](../reliability/logging.md)\nRelated policy: [observability](../reliability/observability.md)\nRelated policy: [telemetry redaction](../security/telemetry-redaction.md)\nRelated policy: [principles](../api/principles.md)\n"
-  },
-  {
-    "id": "repository/docs/adr/0005-select-postgresql-as-the-primary-database",
-    "title": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "anchor": "adr-0005-select-postgresql-as-the-primary-database",
-    "text": "ADR-0005: Select PostgreSQL as the Primary Database\n**Status:** accepted\n**Date:** 2026-09-13\n"
-  },
-  {
-    "id": "repository/docs/adr/0005-select-postgresql-as-the-primary-database",
-    "title": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Context",
-    "anchor": "context",
-    "text": "Context\nOrion requires a primary database technology before the persistence strategy, migration tooling, schema canonical source, integration-testing infrastructure, and initial backend persistence implementation can be selected consistently.\nThe database must support applications with substantially different sizes and operational requirements, ranging from small applications to large, long-lived business systems with complex transactional workflows, significant data volumes, concurrent usage, reporting requirements, and extensive integration surfaces.\nOrion favors relational integrity, explicit schemas, safe evolution, transactional correctness, mature operational behavior, and infrastructure that can scale incrementally without introducing distributed complexity before it is justified.\nThe primary database should therefore support:\nACID transactions;\nrelational constraints;\nforeign keys and referential integrity;\nindexes and query optimization;\nconcurrency control;\ncomplex transactional workflows;\nstructured relational data;\nsemi-structured data where appropriate;\nsafe schema evolution;\nmature backup and recovery tooling;\nproduction observability;\nbroad managed-service availability;\nhorizontal application scaling;\nlarge and long-lived schemas;\nintegration with TypeScript and Node.js tooling;\nreliable local and automated testing;\npredictable operational behavior.\nThe database technology should not require applications to introduce additional infrastructure solely in anticipation of hypothetical future scale.\nAt the same time, Orion is intended to support AI-enabled applications.\nSome future applications may require capabilities such as:\nembeddings;\nsemantic search;\nsimilarity search;\nretrieval-augmented generation;\ndocument retrieval;\nproduct similarity;\nrelated-case retrieval;\nsemantic knowledge search.\nThese workloads require vector storage and similarity-search capabilities but do not justify making a dedicated vector database mandatory for every Orion application.\nVector retrieval must also remain distinct from structured access to transactional business data.\nA chatbot or AI agent that needs to query business information should not be given unrestricted database access merely because the database contains the relevant information.\n"
-  },
-  {
-    "id": "repository/docs/adr/0005-select-postgresql-as-the-primary-database",
-    "title": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Decision",
-    "anchor": "decision",
-    "text": "Decision\nOrion will use **PostgreSQL as its primary relational database**.\nPostgreSQL will be the default persistence platform for applications that require durable relational storage unless a concrete application requirement justifies another database technology.\nPostgreSQL will be treated as an application infrastructure concern.\nDomain and application code must remain independent from PostgreSQL-specific APIs and persistence representations where practical.\nThe architectural distinction remains:\ndatabase records\n    !=\ndomain entities\n    !=\napplication models\n    !=\nAPI contracts\n\nThe persistence strategy, database-access library, ORM or query-builder choice, migration implementation, and schema canonical source will be selected separately.\nThis ADR does not select those mechanisms.\n"
-  },
-  {
-    "id": "repository/docs/adr/0005-select-postgresql-as-the-primary-database",
-    "title": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Relational data as the default model",
-    "anchor": "relational-data-as-the-default-model",
-    "text": "Relational data as the default model\nOrion applications should use relational modeling when the data represents structured business state with relationships, constraints, invariants, and transactional behavior.\nDatabase constraints should be used where they provide reliable enforcement of data integrity.\nApplication validation does not replace database integrity constraints when the invariant can and should be enforced by the database.\nPostgreSQL features should be adopted according to concrete data requirements rather than abstracting all database behavior behind the lowest common denominator of multiple database engines.\nAt the same time, unnecessary PostgreSQL-specific coupling should be avoided when it does not provide meaningful value.\n"
-  },
-  {
-    "id": "repository/docs/adr/0005-select-postgresql-as-the-primary-database",
-    "title": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "PostgreSQL extensions",
-    "anchor": "postgresql-extensions",
-    "text": "PostgreSQL extensions\nApplications may enable PostgreSQL extensions when an extension provides a concrete capability required by that application.\nExtensions are not automatically part of the Orion baseline merely because they may be useful in some future system.\nAn application that depends on an extension must treat support for that extension as part of its deployment requirements.\n"
-  },
-  {
-    "id": "repository/docs/adr/0005-select-postgresql-as-the-primary-database",
-    "title": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Vector storage and semantic retrieval",
-    "anchor": "vector-storage-and-semantic-retrieval",
-    "text": "Vector storage and semantic retrieval\nWhen an Orion application requires vector embeddings, vector similarity search, or semantic retrieval, **pgvector will be the preferred initial vector-storage and similarity-search approach when the workload can be appropriately served by PostgreSQL**.\n`pgvector` will **not** be enabled by default for applications that do not require vector capabilities.\nThe intended default progression is:\napplication requires semantic/vector retrieval\n    ↓\nevaluate PostgreSQL + pgvector\n    ↓\nuse pgvector when requirements are satisfied\n    ↓\nmeasure real workload\n    ↓\nintroduce specialized vector infrastructure only if justified\n\nA dedicated vector database will not be introduced solely in anticipation of future AI workloads.\nA specialized vector or search system may be selected later when demonstrated requirements involving scale, latency, indexing capabilities, isolation, operational behavior, or other constraints materially justify the additional infrastructure.\n"
-  },
-  {
-    "id": "repository/docs/adr/0005-select-postgresql-as-the-primary-database",
-    "title": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "AI access to application data",
-    "anchor": "ai-access-to-application-data",
-    "text": "AI access to application data\nThe presence of PostgreSQL or pgvector does not authorize AI systems to access the database directly without application controls.\nThe preferred model for structured business data is:\nAI agent\n    ↓\nauthorized application tool\n    ↓\napplication layer\n    ↓\nauthorization and business rules\n    ↓\npersistence layer\n    ↓\nPostgreSQL\n\nFor semantic retrieval:\nAI agent\n    ↓\nauthorized retrieval capability\n    ↓\napplication layer\n    ↓\nvector search\n    ↓\nPostgreSQL + pgvector\n\nAI systems should not receive unrestricted arbitrary SQL access to production databases by default.\nApplication-level authorization, tenant isolation, data classification, auditing, and business invariants remain authoritative.\nThe broader AI integration architecture, including model providers, tool calling, prompt-injection controls, retrieval architecture, embeddings, and AI-specific authorization, will be defined separately when concrete implementation requirements exist.\n"
-  },
-  {
-    "id": "repository/docs/adr/0005-select-postgresql-as-the-primary-database",
-    "title": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Database versioning",
-    "anchor": "database-versioning",
-    "text": "Database versioning\nThe exact PostgreSQL version will be selected and pinned by deployment and repository tooling rather than by this ADR.\nProduction environments should use supported PostgreSQL releases appropriate for the selected deployment platform.\nRoutine supported PostgreSQL upgrades do not require a new ADR when they preserve the architectural decision established here.\n"
-  },
-  {
-    "id": "repository/docs/adr/0005-select-postgresql-as-the-primary-database",
-    "title": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Rationale",
-    "anchor": "rationale",
-    "text": "Rationale\nPostgreSQL provides the strongest overall fit for Orion's expected range of applications.\nIt combines mature relational capabilities, transactional guarantees, strong data-integrity mechanisms, sophisticated indexing and query planning, extensibility, broad infrastructure support, and long-term operational maturity.\nThese characteristics are particularly important for the type of systems Orion may eventually support, including large business applications in which financial, operational, inventory, customer, authorization, and integration data must remain consistent.\nA primary database should not merely persist objects.\nIt must provide a trustworthy data-integrity boundary.\nPostgreSQL supports this through mechanisms including:\ntransactions\nconstraints\nforeign keys\nunique constraints\nindexes\nisolation\nlocking\ntransactional DDL where applicable\n\nThis aligns with Orion's preference for correctness and data integrity over convenience.\nPostgreSQL also provides sufficient flexibility for applications that contain both traditional relational data and selected semi-structured data without requiring a second database merely because some records contain flexible attributes.\nIts broad ecosystem and availability across local, self-hosted, and managed environments also reduce deployment lock-in.\nPostgreSQL is suitable for small projects without requiring complex infrastructure, while retaining substantial operational headroom for larger applications.\nThis supports Orion's objective of:\nlow initial complexity\n    +\nincremental scalability\n    +\nlong-term production maturity\n\nrather than selecting one database for small systems and another preemptively for large systems.\nThe selection does not imply that every scaling concern should be solved inside one PostgreSQL instance indefinitely.\nLarge systems may eventually require read replicas, partitioning, specialized analytical infrastructure, search infrastructure, distributed workloads, or other data technologies.\nThose capabilities should be introduced in response to demonstrated requirements rather than as baseline Orion dependencies.\n"
-  },
-  {
-    "id": "repository/docs/adr/0005-select-postgresql-as-the-primary-database",
-    "title": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "AI and vector workloads",
-    "anchor": "ai-and-vector-workloads",
-    "text": "AI and vector workloads\npgvector is particularly attractive for Orion because it can add vector search to the same database already responsible for relational application data.\nFor many applications, this avoids immediately introducing a second data platform solely for embeddings.\nThe resulting architecture can remain comparatively simple:\nPostgreSQL\n├── relational business data\n└── vector data where required\n\nThis can reduce:\noperational infrastructure;\nbackup complexity;\ndeployment complexity;\nadditional security boundaries;\nconsistency concerns;\nadditional vendor dependencies.\nIt also allows vector search to coexist with ordinary relational filtering and application data.\nHowever, vector similarity search and relational querying solve different problems.\nFor example:\n\"Find support cases semantically similar to this description.\"\n    → vector retrieval may be appropriate\n\nwhile:\n\"Calculate revenue by branch for the last quarter.\"\n    → relational query or application operation is appropriate\n\nOrion should therefore not model all data access through embeddings merely because an AI interface exists.\nStructured application tools remain preferable for structured business operations and reporting.\nThe choice of pgvector as the preferred initial vector capability also preserves Orion's principle that complexity must justify itself.\nIf PostgreSQL can satisfy the vector workload, introducing a dedicated vector database would create an additional operational system without demonstrated value.\nIf PostgreSQL later becomes insufficient for a specific workload, a specialized system can be evaluated with real performance and capability requirements available.\n"
-  },
-  {
-    "id": "repository/docs/adr/0005-select-postgresql-as-the-primary-database",
-    "title": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Alternatives Considered",
-    "anchor": "alternatives-considered",
-    "text": "Alternatives Considered\n"
-  },
-  {
-    "id": "repository/docs/adr/0005-select-postgresql-as-the-primary-database",
-    "title": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "MySQL",
-    "anchor": "mysql",
-    "text": "MySQL\nMySQL is a mature and widely deployed relational database with broad ecosystem and managed-service support.\nIt is capable of supporting many small and large production applications.\nIt was not selected because PostgreSQL provides a stronger overall fit for Orion's expected emphasis on advanced relational modeling, extensibility, complex querying, rich database capabilities, and potential vector functionality within the primary database.\nSelecting MySQL would not provide a material simplicity or operational advantage sufficient to outweigh PostgreSQL's broader fit with Orion's expected application patterns.\n"
-  },
-  {
-    "id": "repository/docs/adr/0005-select-postgresql-as-the-primary-database",
-    "title": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Microsoft SQL Server",
-    "anchor": "microsoft-sql-server",
-    "text": "Microsoft SQL Server\nSQL Server provides a mature relational platform with strong transactional capabilities, tooling, enterprise features, and production support.\nIt would be a strong option in environments already centered on the Microsoft ecosystem.\nIt was not selected because Orion is intended to remain broadly deployable across different infrastructure environments and has selected TypeScript and Node.js rather than a Microsoft-centered application platform.\nPostgreSQL provides a stronger default combination of portability, ecosystem compatibility, open deployment options, and extensibility for Orion.\n"
-  },
-  {
-    "id": "repository/docs/adr/0005-select-postgresql-as-the-primary-database",
-    "title": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "SQLite",
-    "anchor": "sqlite",
-    "text": "SQLite\nSQLite provides extremely low operational complexity and is an excellent database for embedded applications, local tooling, prototypes, tests, and applications whose concurrency and deployment requirements fit its architecture.\nIt was not selected as Orion's primary application database because Orion must support large multi-user server applications with significant concurrent access, operational requirements, and long-lived relational datasets.\nSQLite may still be used by individual tools or applications where its characteristics are appropriate.\n"
-  },
-  {
-    "id": "repository/docs/adr/0005-select-postgresql-as-the-primary-database",
-    "title": "ADR-0005: Select PostgreSQL as the Primary Database",
-    "group": "Decisions",
-    "kind": "repository",
-    "heading": "Dedicated Vector Database as a Baseline Dependency",
-    "anchor": "dedicated-vector-database-as-a-baseline-dependency",
-    "text": "Dedicated Vector Database as a Baseline Dependency\nA specialized vector database could be included in the Orion foundation to support future AI and semantic-search features.\nThis was not selected because most Orion applications will not necessarily require vector retrieval.\nMaking such infrastructure mandatory would increase operational, deployment, security, and development complexity before a corresponding requirement exists.\nPostgreSQL with optional pgvector provides a simpler initial architecture for applications whose vector workloads can be served adequately by the primary database.\nDedicated vector infrastructure remains an available future option when concrete scale or capability requirements justify it.\n"
   }
 ]

@@ -1,5 +1,248 @@
 [
   {
+    "id": "repository/docs/database/principles",
+    "title": "Database Principles",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "New Table Checklist",
+    "anchor": "new-table-checklist",
+    "text": "New Table Checklist\nBefore creating or changing durable structures:\nInspect current schema, metadata, owning domain, access boundaries, migrations/release status, consumers, and tests. Do not guess missing non-obvious semantics.\nIdentify the persisted concept, canonical versus derived status, reader/writer authority, identifiers, lifecycle/retention, classification, and required columns.\nFor each field, define type, null/default/unit meaning, source, public-contract impact, existing-row population, constraints, and index needs.\nFor each constraint/index/native feature, explain its invariant/query purpose, existing-data compatibility, concurrency, locking/write cost, failure mapping, and discovery route.\nDesign migration, rollback or forward recovery, transaction/concurrency boundaries, and operational evidence proportional to risk. Data being unused by current code does not prove it is disposable.\nUpdate [canonical schema documentation](schema-documentation.md) and generate references. Test important constraints, atomic failure, concurrent races, and migrations against real PostgreSQL. Mocks or sequential tests alone cannot prove those guarantees.\nCurrent [validation](../validation.md) covers fresh migrations, PostgreSQL integration, reference completeness/freshness for supported object types, release-history integrity, and import boundaries. Real released upgrade paths and deployment-specific drift/recovery checks require actual supported environments; do not claim them from a fresh-install test.\n"
+  },
+  {
+    "id": "repository/docs/database/release-evolution",
+    "title": "Release and Evolution Workflow",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Release and Evolution Workflow",
+    "anchor": "release-and-evolution-workflow",
+    "text": "Release and Evolution Workflow\n[Migration policy](migrations.md) · [Compatibility policy](../architecture/versioning-and-compatibility.md) · [API versioning](../api/versioning.md)\nThis is the current contributor workflow for deciding whether a database or API change needs historical compatibility protection. It implements the policies above without declaring a deployment, a released contract, or a supported rollback window. The repository currently has no recorded durable release in [`release-history.json`](../../apps/api/prisma/release-history.json). An empty registry means **no release has been recorded here**; it is not proof that an unlisted persistent database does not exist. Do not edit existing migration history while its release status is uncertain.\n"
+  },
+  {
+    "id": "repository/docs/database/release-evolution",
+    "title": "Release and Evolution Workflow",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Record the first durable migration boundary",
+    "anchor": "record-the-first-durable-migration-boundary",
+    "text": "Record the first durable migration boundary\nBefore the first persistent release, record a human action in the repository's human-action checklist (linked from the README's [Current state](../../README.md#current-state)) to identify the actual durable environment, the deployed Git commit, and which migrations have completed there. Disposable Testcontainers or local databases are not durable release evidence. Inspect the target database's Prisma `_prisma_migrations` records with read-only access and correlate successful, non-rolled-back migration names with the migration deployment record. Investigate missing, failed, or manually changed migrations before recording a release. Do not put credentials or connection strings in the registry or issue evidence.\nOnce a release actually exists, run `pnpm release:checksums <full-deployed-commit-sha>` to print the complete migration set and normalized source SHA-256 values from that commit. Verify the deployed migration set against the database record and deployment artifact, then append an entry to [`release-history.json`](../../apps/api/prisma/release-history.json) containing a stable release ID, non-secret environment identifier, deployed commit SHA, and every migration directory/checksum printed for that commit. The registry's checksum is for the Git source with normalized line endings; Prisma's database checksum is evidence about the actual deployed file and may differ if checkout line endings differed. Do not substitute one for the other without verifying the deployed artifact. A release entry must follow the real durable application of the migrations, not a planned deployment.\n`pnpm release:check` verifies recorded commits, their complete migration sets, current SQL hashes, and append-only registry history against a Git base. CI fetches full Git history and supplies the PR base, merge-group base, or push's preceding commit through `ORION_RELEASE_BASE_REF`; `pnpm validate` runs the same check locally. GitHub supplies exactly forty zeroes for a first push with no previous commit. The validator treats that sentinel as an absent comparison base, without falling back to local ancestry: an empty registry is valid, while a nonempty registry still fails because a real Git base is required to verify append-only history. Every other supplied base must be a full SHA resolving to an existing commit; malformed or unavailable bases fail rather than bypass comparison.\nThe validator deliberately leaves migrations absent from recorded durable releases refinable, subject to the policy requirement to verify that they are genuinely unreleased before editing them. Corrections to released migrations require a new reviewed forward migration. Deleting or rewriting an old release entry does not turn a released migration back into an unreleased one.\n"
+  },
+  {
+    "id": "repository/docs/database/release-evolution",
+    "title": "Release and Evolution Workflow",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Validate schema changes",
+    "anchor": "validate-schema-changes",
+    "text": "Validate schema changes\nFor every migration change, review authored Prisma schema and SQL together, including custom PostgreSQL objects and data impact. `pnpm references:check` applies the committed migrations to a fresh disposable PostgreSQL and checks the generated physical database reference and adjacent semantic metadata. It compares generated text after normalizing checkout line endings, so Windows CRLF is not mistaken for content drift. `pnpm validate` also runs the real-database tests and emitted application smoke. These are fresh-install checks; they do not prove an upgrade from a released state.\nWhen a real supported release baseline exists, add an upgrade test from that exact baseline: initialize a disposable database with the released migrations, preserve representative data permitted by the test policy, apply the new committed migrations, and verify data, constraints, and the supported application/database combinations. Record the actual supported versions and rollout order from that human action. Do not synthesize a historical state or require arbitrary old/new combinations before support obligations exist.\nApplication rollback means running earlier application code against the **current** schema only if that combination has been verified compatible. It does not rewind PostgreSQL or recover data dropped by a migration. If a released migration needs correction, prefer a reviewed forward migration; data loss may require a separate backup/restore decision and procedure for the actual environment. No production rollback command, deployment window, or recovery objective is selected here.\n"
+  },
+  {
+    "id": "repository/docs/database/release-evolution",
+    "title": "Release and Evolution Workflow",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Review API and temporary compatibility",
+    "anchor": "review-api-and-temporary-compatibility",
+    "text": "Review API and temporary compatibility\nThe current API, generated OpenAPI, SDK, and web consumer evolve together in this repository. `pnpm references:check` regenerates API and SDK representations from current executable contracts without changing tracked files; it detects current-source drift, not compatibility with a released historical consumer. Before a change, review the executable operation IDs, requests/responses, [error registry](../generated/api/errors.md), authorization, list scope/order/cursor/defaults, state transitions, idempotency, and side effects against the owning module's business specification and implementation conventions. The module's server and browser tests protect those current semantics.\nUse these current sources when reviewing contract impact:\nConcern\nCurrent source and verification\nStructure and defaults\nA module's TypeBox operations own request/response shapes and stable operation IDs; its routes own defaults such as page sizes and list scopes. OpenAPI and SDK freshness checks keep current artifacts aligned.\nErrors\nThe [shared registry](../../apps/api/src/errors.ts) and each module's registered codes own stable codes and status mapping; HTTP integration tests cover the module's denials, validation, conflicts, and rate limiting. No historical status/code compatibility is asserted.\nAuthorization\nThe module's business specification owns actor and capability rules; synthetic-principal tests exercise the transport and persisted query scopes.\nOrdering and cursor\nThe module's implementation conventions own ordering, cursor behavior, and snapshot semantics; migrated-PostgreSQL tests verify authorization before pagination and cursor use.\nSide effects and retry semantics\nThe module's recovery contract records external effects, replay, and version conflicts; concurrency and process-interruption tests protect these facts.\nThis is a review of the **current** contract, not a released API baseline or a promise to support an older client. A future change can alter unreleased semantics deliberately, but must update the owning source, tests, and generated client together.\nIf an independently evolving consumer or published contract becomes real, record its released OpenAPI and supported consumer versions in a human action before introducing a baseline comparison. Mechanical comparisons can detect removed operations, required fields, types, and response shapes, while changes to authorization, errors, ordering, defaults, retry semantics, and side effects still need semantic review. No API version or deprecation window is created solely for unreleased development.\nThere is currently no temporary compatibility shim, dual-write path, deprecated endpoint, or retained old payload format to remove. If one is introduced for a real released boundary, record its consumers, migration path, support window, test coverage, and observable removal condition alongside that implementation. Remove it only after the actual dependent consumers and persisted data are safe, following [compatibility policy](../architecture/versioning-and-compatibility.md) and [API versioning](../api/versioning.md).\n"
+  },
+  {
+    "id": "repository/docs/database/schema-documentation",
+    "title": "Database Schema Documentation",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Database Schema Documentation",
+    "anchor": "database-schema-documentation",
+    "text": "Database Schema Documentation\n[Task index](../README.md) · [Database principles](principles.md) · [Generated reference](../generated/database/schema.md) · [Living documentation](../architecture/living-documentation.md)\nThis policy owns documentation of application-owned database structures. [ADR-0006](../adr/0006-select-prisma-orm-for-database-access-and-migrations.md) makes fully migrated PostgreSQL the complete physical authority, including custom SQL absent from Prisma Schema Language. Document meaning next to the schema and generate structure; readers should not reconstruct current semantics from migration history or reverse engineer queries.\n"
+  },
+  {
+    "id": "repository/docs/database/schema-documentation",
+    "title": "Database Schema Documentation",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Canonical sources and current tooling",
+    "anchor": "canonical-sources-and-current-tooling",
+    "text": "Canonical sources and current tooling\nInformation\nSource\nAuthored representable model\n[Prisma schema folder](../../apps/api/prisma/schema/schema.prisma)\nPhysical names, types, nullability, defaults, constraints, indexes, enum values\nPostgreSQL migrated from committed SQL\nMeaning, ownership, classification, lifecycle, null/unit semantics, object purpose\nSchema-adjacent metadata in `apps/api/prisma/metadata/<module>.json`; a table or enum belongs to exactly one file\nGenerated textual presentation\n[Database reference](../generated/database/schema.md), produced by the [catalog-backed generator](../../apps/api/scripts/database-reference.ts); with no application tables it states that explicitly\nCross-file domain behavior and rationale\nThe owning module's specification and implementation conventions, policies, and ADRs\nThe current metadata uses `tables` and `enums`; table metadata contains owner, description, classification, lifecycle, column metadata, and constraint/index purposes. Structural facts are introspected, not independently copied into JSON. Database-native comments, diagrams, broader manifests, and code-to-schema links remain optional future mechanisms, not alternative canonical sources already in use.\n"
+  },
+  {
+    "id": "repository/docs/database/schema-documentation",
+    "title": "Database Schema Documentation",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Database Documentation",
+    "anchor": "database-documentation",
+    "text": "Database Documentation\nEvery application-owned table and column requires canonical documentation, and each table requires an architectural domain owner. Document additional application-owned objects as they appear. Engine/ORM/extension/hosting internals need documentation only when material to application architecture or operations; architectural ownership is distinct from the database role that owns an object.\nKeep one source for each fact. Machine-readable policy must use structured metadata rather than parsing free-form comments. Use English, concise semantic descriptions, and synthetic examples. A name repeated as a sentence is insufficient when meaning is unclear; conventional fields may use short standardized descriptions when semantics truly match. Never invent descriptions solely to satisfy completeness checks.\nCurrent descriptions explain current truth. Migration-specific safety stages belong in migration comments or runbooks; significant rationale belongs in ADRs; complex business/authorization/retention policy belongs to its owner and is linked rather than copied into every column. Preserve deprecated-object purpose and replacement while it exists, and remove stale metadata when the object is removed. Ownership changes require metadata updates and may signal an ADR-level boundary change.\n"
+  },
+  {
+    "id": "repository/docs/database/schema-documentation",
+    "title": "Database Schema Documentation",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Table Documentation",
+    "anchor": "table-documentation",
+    "text": "Table Documentation\nExplain the durable concept, owning domain, allowed role in the architecture, and important lifecycle/relationships. Distinguish canonical domain state, relationships, projections, audit, integration, operational, and reference data. A derived table must identify its canonical source and regeneration/freshness expectations. Link broader lifecycle or domain rules when needed instead of writing a second policy in metadata.\n"
+  },
+  {
+    "id": "repository/docs/database/schema-documentation",
+    "title": "Database Schema Documentation",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Column Documentation",
+    "anchor": "column-documentation",
+    "text": "Column Documentation\nDocument meaning and classification for every column, plus the following when relevant:\nConcern\nRequired meaning\nNull/default\nWhether null means absent, unknown, unassigned, inapplicable, or removed; explain non-obvious defaults without duplicating structural facts\nQuantity/money\nUnit, precision/rounding expectations, currency relationship; avoid ambiguous numeric values\nTime\nInstant versus local/calendar semantics, authoritative clock/update behavior, time zone where relevant, and whether it is informational or a concurrency token\nIdentity\nInternal/public/provider/business/idempotency purpose, scope, stability, public exposure; provider identifiers need provider ownership and lifecycle\nState/derived data\nNon-obvious state values, source, calculation/update behavior, immutability or lifecycle constraints\nSensitive content\nMachine-readable [classification](../security/data-classification.md), and category/control metadata only when useful and maintainable\nThe current generator requires `nullMeaning` for every nullable column. Additional telemetry metadata may be introduced only when consistently enforceable; classification does not itself authorize telemetry export.\n"
+  },
+  {
+    "id": "repository/docs/database/schema-documentation",
+    "title": "Database Schema Documentation",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Constraints, relationships, and indexes",
+    "anchor": "constraints-relationships-and-indexes",
+    "text": "Constraints, relationships, and indexes\nGenerate physical definitions and actual referential actions where covered. Explain the invariant protected by non-obvious checks/uniqueness, significant query/order patterns, and specialized/partial index maintenance implications. Relationships must distinguish owner, creator, approver, membership, assignment, or historical attribution when structure cannot explain the distinction. Cascading deletion and nulling deserve explicit lifecycle rationale.\nKeep constraint-to-public-error translation discoverable near persistence/error code without duplicating mappings across prose. Primary-key semantics still need explanation when non-obvious. Do not infer an API resource relation from a table name, or remove similar-looking indexes without workload evidence.\n"
+  },
+  {
+    "id": "repository/docs/database/schema-documentation",
+    "title": "Database Schema Documentation",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Other application-owned objects",
+    "anchor": "other-application-owned-objects",
+    "text": "Other application-owned objects\nThese requirements apply when the object exists; extend generation/validation with its introduction.\nObject\nDocumentation required\nView\nPurpose, owner, sources, derived/canonical role, consumers, and any stable reporting/integration contract\nMaterialized view\nView meaning plus refresh mechanism/frequency, staleness, failure and recovery behavior\nFunction/procedure\nPurpose, input/output meaning, units, read/write effects, modified data, transaction/security assumptions, and significant failures\nTrigger\nActivation event/table, timing, effects, reason for database placement, recursive/cascading behavior, and tests; hidden effects are prohibited\nGenerated column\nSemantic purpose and expression where safe/useful\nEnum/domain/custom type\nSemantic values, purpose, constraints, units, ownership; migration constraints belong in evolution guidance\nSequence\nPurpose and allocation meaning; ordinary sequences do not promise gapless numbering\nPartition/inheritance\nKey/relationship, purpose, query/retention consequences, and operational owner\nRow-level security policy\nProtected table, actor/role scope, covered operations, and interaction with application authorization\nSignificant role/grant\nRuntime, migration, or operational privileges and responsible security/operations guidance\nExtension\nWhy required, dependent capabilities, setup and operational implications\n"
+  },
+  {
+    "id": "repository/docs/database/schema-documentation",
+    "title": "Database Schema Documentation",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Generated Reference",
+    "anchor": "generated-reference",
+    "text": "Generated Reference\n`pnpm -C apps/api references:write` intentionally regenerates current API/database/configuration/error references using a freshly migrated disposable PostgreSQL. `pnpm references:check` checks freshness without editing tracked files; `pnpm docs:references:check` checks the portal's derived representation. See [artifact workflow](../architecture/backend-execution-and-generated-artifacts.md) for the complete order and [validation](../validation.md) for requirements.\nThe current database generator covers ordinary application tables in `public`, their columns, primary and other constraints, indexes, and enums; it excludes Prisma's migration table. It compares Prisma-representable structure to the freshly migrated database and rejects unmodeled application-owned object kinds rather than silently omitting them. It is still not a universal PostgreSQL catalog export: new schemas, partitioned tables, views, triggers, functions, RLS, or other object kinds require deliberate generator coverage and metadata before adoption.\nFor covered objects it checks exact names, stale/missing entries, required owner/descriptions/lifecycle, valid table/column classifications, nullable-column meaning, object purposes, enum descriptions, and generated drift. Units and broader business semantics still require review. Schema drift in a deployed database and reference drift from repository sources are separate defects; this disposable-database check does not inspect deployments.\nGenerated files are read-only representations. Change schema/metadata or generator sources and regenerate; never patch output to hide drift. The portal adds human navigation without becoming another schema source. Keep structured text searchable by domain/object/field meaning for agents. Generated diagrams, if added, should reflect actual schema; authored simplified diagrams must be clearly explanatory rather than canonical. Reliable metadata, not guesses, should drive links to code, domain, or API.\n"
+  },
+  {
+    "id": "repository/docs/database/schema-documentation",
+    "title": "Database Schema Documentation",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Schema Documentation Requirements",
+    "anchor": "schema-documentation-requirements",
+    "text": "Schema Documentation Requirements\nBefore handing off a schema change:\nInspect the current physical/authored schema, metadata, ownership, classification, constraints, relationships, domain rules, and migration release status. Escalate uncertain non-obvious meaning as a documentation defect rather than guessing.\nUpdate object/column meaning, classification, null/unit/lifecycle semantics, native side effects, and ownership with the schema change. Give newly sensitive fields explicit review.\nExtend metadata and generator coverage for newly introduced object kinds; missing documentation must fail validation wherever that coverage exists.\nRegenerate the current reference and portal data. Review schema, SQL, metadata, and reference diffs together, especially nullability, constraints, relationships, and classification changes.\nVerify links/navigation, current terminology, test evidence, and that structural facts are derived rather than maintained independently. Generation proves covered consistency, not semantic correctness.\n"
+  },
+  {
+    "id": "repository/docs/database/transactions-and-concurrency",
+    "title": "Transactions and Concurrency",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Transactions and Concurrency",
+    "anchor": "transactions-and-concurrency",
+    "text": "Transactions and Concurrency\n[Task index](../README.md) · [Database principles](principles.md) · [Delivery and side effects](../architecture/delivery-and-side-effects.md) · [Testing](../architecture/testing-strategy.md)\nThis policy owns database atomicity, isolation, conditional writes, locks, and transaction retries. Cross-system delivery, idempotency, message claiming, retry ownership, and reconciliation belong to [delivery policy](../architecture/delivery-and-side-effects.md). [ADR-0006](../adr/0006-select-prisma-orm-for-database-access-and-migrations.md) permits appropriate Prisma or explicit SQL transaction mechanisms; [ADR-0009](../adr/0009-establish-testing-strategy-and-tooling.md) requires real-database verification where its semantics matter.\nEach module's implementation conventions record its concrete transaction choices, such as atomic PostgreSQL creation/conditional writes, durable create replay, and integer version preconditions. The shared runtime does not automatically retry writes. Do not infer that outboxes, distributed locks, or generic transaction infrastructure already exist.\n"
+  },
+  {
+    "id": "repository/docs/database/transactions-and-concurrency",
+    "title": "Transactions and Concurrency",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Transactions",
+    "anchor": "transactions",
+    "text": "Transactions\nAssume concurrent requests, processes, retries, workers, and deployment overlap unless the architecture proves exclusive ownership. Sequential code does not imply sequential execution across the system. Identify the durable invariant, which changes must become visible together, relevant competing actors, and failure/recovery semantics before choosing a mechanism.\nTransactions protect all-or-nothing state within their actual database boundary. They must remain as short as practical and should not automatically surround every HTTP request or every repository method. Splitting dependent writes into independently committed methods can destroy atomicity; wrapping remote work in a transaction can hold locks without providing distributed rollback.\n"
+  },
+  {
+    "id": "repository/docs/database/transactions-and-concurrency",
+    "title": "Transactions and Concurrency",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Application-Level Transaction Ownership",
+    "anchor": "application-level-transaction-ownership",
+    "text": "Application-Level Transaction Ownership\nThe application operation owns the complete consistency requirement; domain logic stays independent of SQL/Prisma transaction APIs. Persistence infrastructure must make scope and participating connection/context discoverable. Repositories in one atomic operation must use the same transaction rather than silently opening independent connections or escaping context.\nNested transaction calls may mean savepoints rather than independent transactions; understand actual library/database semantics. Use savepoints, Unit of Work, implicit async-local context, or transaction hooks only when they add concrete value and remain predictable/testable. Hooks need explicit retry, rollback, and crash semantics. An after-commit callback is best effort unless required work is durably recorded under [delivery policy](../architecture/delivery-and-side-effects.md#after-commit-work).\nExternal calls generally stay outside database transactions. Rollback cannot unsend mail, reverse an accepted provider mutation, remove an uploaded file reliably, or retract a published message. Never place unsafe non-idempotent external effects in transparently retried blocks. A payment provider's “transaction” is not a shared database transaction.\n"
+  },
+  {
+    "id": "repository/docs/database/transactions-and-concurrency",
+    "title": "Transactions and Concurrency",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Isolation Levels",
+    "anchor": "isolation-levels",
+    "text": "Isolation Levels\nChoose isolation and conflict mechanisms for actual invariants, not framework defaults or labels. PostgreSQL's real behavior matters; names shared with other databases need not imply identical guarantees. Consider relevant anomalies: dirty/non-repeatable reads, phantoms, lost updates, and write skew. The default is not a universal guarantee; serializable execution can still abort and require bounded safe retry.\nA read/snapshot may become stale immediately after commit. Read-committed work still needs constraints or conditional updates where read-then-write would race; stronger isolation carries contention, resource, and throughput costs. Do not weaken correctness because of speculative performance concerns, or select the strongest isolation without considering its actual benefit.\n"
+  },
+  {
+    "id": "repository/docs/database/transactions-and-concurrency",
+    "title": "Transactions and Concurrency",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Check-Then-Act Race",
+    "anchor": "check-then-act-race",
+    "text": "Check-Then-Act Race\nApplication checks can become stale before a write. Protect uniqueness with database constraints even when a precheck improves feedback. Prefer atomic counter updates, conditional decrements/state transitions, reservations, or other native atomic operations to unprotected read–calculate–write sequences.\nFor example, updating only where ID, expected version, valid source state, and protected ownership still match lets PostgreSQL arbitrate competing writes. Inspect affected-row count and safely classify failure; zero rows alone does not prove which precondition failed. Authorization checks must not leak hidden state while classifying a conflict.\n"
+  },
+  {
+    "id": "repository/docs/database/transactions-and-concurrency",
+    "title": "Transactions and Concurrency",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Optimistic concurrency",
+    "anchor": "optimistic-concurrency",
+    "text": "Optimistic concurrency\nUse a deliberate expected version/state when stale writes must be rejected. Increment a dedicated version exactly once per successful mutation and return meaningful conflict semantics. Reload/reconciliation versus safe retry depends on the domain; do not silently rebase a user's stale intent onto a newer version.\nTimestamps are concurrency tokens only with proven precision and update semantics; explicit versions are often clearer. Wall-clock timestamps across machines do not guarantee total order. Use database time, sequences, or logical versions when correctness requires ordering.\n"
+  },
+  {
+    "id": "repository/docs/database/transactions-and-concurrency",
+    "title": "Transactions and Concurrency",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Locks and reservations",
+    "anchor": "locks-and-reservations",
+    "text": "Locks and reservations\nPessimistic row locks can serialize high-conflict short work. Cover the smallest meaningful resource, bound waits, and use deterministic multi-resource lock ordering to reduce deadlocks. Locks consume connections and can cause blocking/latency; measure their cost. Advisory locks require explicit ownership, timeout, and failure semantics.\nDistributed locks are not a default. First consider constraints, conditional writes, versions, row locks, queue ownership, or a single logical writer. Expiring leases can leave a stale worker running after another acquires the lease; high-risk protocols may need fencing tokens or equivalent enforcement. A lease alone does not prove exclusivity.\nBusiness reservations such as seat holds are durable domain state with expiry/renewal/release/claim races; do not implement minutes-long business holds as long-lived database locks. Concurrent numbering needs safe allocation, never `MAX(number) + 1`. Sequences may contain gaps; a gapless requirement is a stronger business decision with concurrency cost.\n"
+  },
+  {
+    "id": "repository/docs/database/transactions-and-concurrency",
+    "title": "Transactions and Concurrency",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Deadlock Retry",
+    "anchor": "deadlock-retry",
+    "text": "Deadlock Retry\nDeadlocks and serialization failures are recognized conflict modes, not evidence of corruption. Repeated deadlocks or lock timeouts may indicate poor access ordering, contention, or defects and must remain observable. Distinguish lock contention from database unavailability and domain/constraint failures.\nRetry only classified transient failures for an operation safe to repeat, with bounded attempts/time and appropriate backoff/jitter based on evidence. Do not retry permanent constraint/query/schema failures blindly. Expected transient retries need useful telemetry without becoming duplicate incident reports.\n"
+  },
+  {
+    "id": "repository/docs/database/transactions-and-concurrency",
+    "title": "Transactions and Concurrency",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Database Retry Boundary",
+    "anchor": "database-retry-boundary",
+    "text": "Database Retry Boundary\nRetry the complete logical transaction, including its reads and business assumptions, not only the last failed statement. Everything in that boundary can execute again. Inspect driver, repository, service, SDK, proxy, and caller policies to avoid multiplying retries; normally one layer owns retries for a failure.\nA timeout/cancellation or lost connection during commit may mean the operation committed and the response was lost. Propagate cancellation where supported and safe, clean up transactions reliably, and preserve unknown outcomes when relevant. Idempotency, state lookup, or reconciliation must resolve retry safety; a transient connection failure does not prove a write did not occur. Follow the owning module's recovery conventions for current behavior and [delivery retry rules](../architecture/delivery-and-side-effects.md) for broader workflows.\n"
+  },
+  {
+    "id": "repository/docs/database/transactions-and-concurrency",
+    "title": "Transactions and Concurrency",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Authorization, audit, and derived reads",
+    "anchor": "authorization-audit-and-derived-reads",
+    "text": "Authorization, audit, and derived reads\nFor database-dependent authorization, define the consistency point between permission/ownership checks and the protected write. Immediate revocation requirements may affect transaction, token, and cache design; a distant precheck is insufficient when those semantics require freshness. Do not invent immediate revocation guarantees from short-lived tokens alone.\nWhen a required audit record and business change share a database boundary, they may need to commit atomically. External audit/event delivery requires durable intent and recovery; diagnostic logs are not authoritative business audit. Publish no event implying durable state before commit, and do not rely on unrecorded post-commit publication where delivery is required.\nRead replicas, caches, projections, and materialized views introduce staleness. Define whether an operation requires read-your-writes, its acceptable delay, canonical source, update/invalidation, repair, and failure behavior. “Eventually consistent” requires a process that actually repairs divergence. Cache stampede mitigations or single-writer/partitioned processing are optional responses to real load, not defaults; partition order does not imply global order.\nDatabase plus object storage needs partial-failure design such as temporary upload/finalization, orphan cleanup, and reconciliation. Distributed workflows must define convergence, compensation, or safe manual intervention rather than pretend to share one atomic commit. Do not claim exactly-once effects without end-to-end evidence.\n"
+  },
+  {
+    "id": "repository/docs/database/transactions-and-concurrency",
+    "title": "Transactions and Concurrency",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Performance, observability, and repair",
+    "anchor": "performance-observability-and-repair",
+    "text": "Performance, observability, and repair\nBatch sizes affect transaction duration, lock scope, failure granularity, and memory. Large updates may need batching under [migration policy](migrations.md#backfills). Investigate hot rows/indexes, contention, and retry patterns with evidence before redesigning consistency.\nUse stable semantic operation names and bounded safe telemetry for latency, conflict/retry counts, lock waits, deadlocks, attempts, and final outcomes where useful. Trace meaningful latency/failure boundaries rather than every trivial query. Never dump rows or sensitive query values during conflict diagnostics; follow [redaction](../security/telemetry-redaction.md).\nRepair by retry, reconciliation, or intervention must be part of the design. Rare states requiring manual action must be detectable, diagnosable, and safe to repair through a concrete runbook. Separate high-risk audit requirements from diagnostic logging. Production signals can reveal duplicates, stuck work, and failed reconciliation that tests cannot exhaustively predict.\n"
+  },
+  {
+    "id": "repository/docs/database/transactions-and-concurrency",
+    "title": "Transactions and Concurrency",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "Testing and verification",
+    "anchor": "testing-and-verification",
+    "text": "Testing and verification\nUse real PostgreSQL for guarantees involving rollback, constraints, isolation, and locks. Sequential mocks cannot prove concurrent safety. Coordinate competing operations explicitly where practical rather than sleeping and hoping they overlap; avoid deadlock tests tied to undocumented scheduler timing.\nVerify relevant cases: mid-operation failure leaves no partial state; concurrent uniqueness/create claims produce one consistent result; stale versions conflict; competing transitions cannot both win; retry limits and complete-transaction restart behave safely; process interruption and response loss preserve documented recovery. The [delivery test requirements](../architecture/delivery-and-side-effects.md#verification) cover duplicate delivery, idempotency, external failure, and reconciliation when introduced. Testing and review remain necessary even where static checks can help.\n"
+  },
+  {
+    "id": "repository/docs/database/transactions-and-concurrency",
+    "title": "Transactions and Concurrency",
+    "group": "Database guides",
+    "kind": "repository",
+    "heading": "New Transaction Checklist",
+    "anchor": "new-transaction-checklist",
+    "text": "New Transaction Checklist\nBefore implementing or changing a state-changing operation:\nIdentify the invariant, owner, participating writes, concurrency sources, duplicate possibility, and applicable authorization/audit consistency.\nChoose constraints, atomic writes, versioning, isolation, locks, or explicit reservations proportionally; explain scope and maximum duration.\nDetermine conflict/error semantics, full retry boundary and owner, transient categories, attempt/time bounds, and safety of every repeated action.\nResolve halfway failure, external-success/database-failure, commit ambiguity, lost response, and crash windows without unsupported rollback or exactly-once claims.\nAdd deterministic integration evidence, safe operational signals, and recovery/repair guidance. Update the owning domain and generated contract/metadata when behavior changes.\n"
+  },
+  {
     "id": "repository/docs/generated/api/errors",
     "title": "API Error Registry",
     "group": "Generated references",
@@ -592,248 +835,5 @@
     "heading": "Contributing improvements back to Orion",
     "anchor": "contributing-improvements-back-to-orion",
     "text": "Contributing improvements back to Orion\nProduct work never goes to `orion-upstream`; its push URL is disabled. To improve the foundation itself, make the change in a separate clone of Orion and submit it there under Orion's own review, then adopt it in projects through the upgrade workflow. Do not move product code, requirements, or history into Orion. In Orion, keep new shared content independent of foundation-only content; extend `.orion/derivation.json` when adding foundation-only or project-owned files.\n"
-  },
-  {
-    "id": "repository/docs/project-derivation",
-    "title": "Start and Upgrade a Project from Orion",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "Limits",
-    "anchor": "limits",
-    "text": "Limits\nProvenance proves which Orion commits are ancestors of the project; it does not prove that the project still follows every inherited policy. Validation and review remain the enforcement.\n`pnpm orion:check` can verify that the recorded baseline is integrated, but only `pnpm orion:status` with a fetched upstream can report newer integrated commits that were not yet recorded.\nUpgrades that change foundation-only or project-owned files conflict in projects; projects that diverge heavily from shared files should expect more conflicts there.\nThe isolation check matches links, imports, path names, and listed terms; it cannot judge whether shared prose implicitly assumes the reference implementation. Review remains necessary.\nThe immutable Git commit remains the exact foundation revision and provenance identity. [Foundation versioning](versioning.md) assigns human-readable tags only to deliberate stable release points; commits between tags remain usable by SHA.\n"
-  },
-  {
-    "id": "repository/docs/project/human-actions",
-    "title": "MNS Suporte Human Actions",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "MNS Suporte Human Actions",
-    "anchor": "mns-suporte-human-actions",
-    "text": "MNS Suporte Human Actions\n[Implementation plan](implementation-plan.md) · [Secrets policy](../security/secrets-management.md)\nThe entries below cover access held outside this workspace. Implementation, technical decisions, GitHub configuration and generating application-owned secrets are tracked in the implementation plan. Supply externally issued credentials in the designated secret store or ignored local configuration.\n"
-  },
-  {
-    "id": "repository/docs/project/human-actions",
-    "title": "MNS Suporte Human Actions",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "PH-07",
-    "anchor": "ph-07",
-    "text": "PH-07\n[ ] **Grant access to the Meta assets required for cutover.**\n**Status** Pending for company cutover. **Owner** MNS Meta Business account administrator.\nThe authorized pilot callback and account subscription passed verification, and an approved participant completed guided intake through review after a worker restart. The published corporate app has a registered number and an active `messages` subscription. Meta approved the [detailed Portuguese utility closure template](../../apps/api/README.md#whatsapp-closure-notices) for the corporate account. Server configuration and verification of live delivery are tracked under PJ-18. Use an authorized requester and a pre-existing synthetic GLPI ticket to confirm delivery after closing it outside the customer service window.\n"
-  },
-  {
-    "id": "repository/docs/project/human-actions",
-    "title": "MNS Suporte Human Actions",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "PH-08",
-    "anchor": "ph-08",
-    "text": "PH-08\n[x] **Authorize the synthetic GLPI ticket and its status transitions.**\n**Status** Completed for the production GLPI pilot. **Owner** MNS GLPI administrator and approved requester.\nThe administrator supplied the applicable business rules and authorized a synthetic ticket and its configured notifications. The requester opted in to WhatsApp closure notices. The pilot verified the attachment and closure. Meta confirmed delivery of the closure notice. Affects PJ-17.\n"
-  },
-  {
-    "id": "repository/docs/project/human-actions",
-    "title": "MNS Suporte Human Actions",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "PH-09",
-    "anchor": "ph-09",
-    "text": "PH-09\n[x] **Enter the received verification code in the local pilot form.**\n**Status** Completed for the pilot mailbox. **Owner** Approved mailbox owner.\nThe authorized mailbox matched an active GLPI user. The mailbox owner received the code through the configured SMTP relay and validated it in the temporary loopback-only form. The application persisted the verified identity for the approved WhatsApp conversation. Affects PJ-17.\n"
-  },
-  {
-    "id": "repository/docs/project/human-actions",
-    "title": "MNS Suporte Human Actions",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "PH-10",
-    "anchor": "ph-10",
-    "text": "PH-10\n[ ] **Grant access to the company hosting and ingress.**\n**Status** Pending for company cutover. **Owner** MNS infrastructure administrator.\nThe local pilot uses a temporary HTTPS endpoint. The company cutover requires deployment access and permissions for the persistent HTTPS endpoint, secret store, encrypted off-host backup destination, host scheduler and log collector. Affects PJ-18. The implementation and checks are tracked in the [deployment and recovery runbook](../runbooks/v1-deployment.md).\n"
-  },
-  {
-    "id": "repository/docs/project/human-actions",
-    "title": "MNS Suporte Human Actions",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "PH-11",
-    "anchor": "ph-11",
-    "text": "PH-11\n[x] **Enable GitHub branch protection eligibility.**\n**Status** Completed. **Owner** GitHub repository administrator.\nThe owner made the repository public on 2026-11-26. The active ruleset now enforces the CI gate on the default branch. See PJ-01 in the [implementation plan](implementation-plan.md#v1-work).\n"
-  },
-  {
-    "id": "repository/docs/project/human-actions",
-    "title": "MNS Suporte Human Actions",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "PH-12",
-    "anchor": "ph-12",
-    "text": "PH-12\n[ ] **Grant IT operator access in the corporate token issuer.**\n**Status** Pending for company deployment. **Owner** Corporate identity administrator.\nProvide the approved issuer, API audience and JWKS endpoint. Grant the read and revocation scopes to the appropriate IT staff. The service can continue to use its independently authenticated WhatsApp webhook while operator access is unavailable. Affects the enablement of PJ-20 in PJ-18.\n"
-  },
-  {
-    "id": "repository/docs/project/human-actions",
-    "title": "MNS Suporte Human Actions",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "PH-13",
-    "anchor": "ph-13",
-    "text": "PH-13\n[ ] Provision the single operator credential and verify staging ingress for the new console.\n**Status** Pending. **Owner** MNS infrastructure administrator and IT. Apply the [web console runbook](../runbooks/web-operations.md) on the staging topology.\n"
-  },
-  {
-    "id": "repository/docs/project/human-actions",
-    "title": "MNS Suporte Human Actions",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "PH-14",
-    "anchor": "ph-14",
-    "text": "PH-14\n[ ] Confirm the account currency, current Brazil rate versions and access to the Meta pricing analytics endpoint and invoice.\n**Status** Pending. **Owner** Meta account owner and MNS Finance. Verify representative signed status payloads and compare the console estimates to the actual invoice before financial use.\n"
-  },
-  {
-    "id": "repository/docs/project/implementation-plan",
-    "title": "MNS Suporte Implementation Plan",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "MNS Suporte Implementation Plan",
-    "anchor": "mns-suporte-implementation-plan",
-    "text": "MNS Suporte Implementation Plan\n[Product scope](product-scope.md) · [Human actions](human-actions.md) · [Validation](../validation.md)\nMNS Suporte was initialized from Orion on 2026-11-25. The [manifest](../../.orion/project.json) records its foundation ancestry.\n"
-  },
-  {
-    "id": "repository/docs/project/implementation-plan",
-    "title": "MNS Suporte Implementation Plan",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "Tracking",
-    "anchor": "tracking",
-    "text": "Tracking\nThe V1 denominator is the number of rows in [V1 work](#v1-work). Count a row as complete only after its acceptance criteria pass with recorded evidence. Report completed, in-progress, pending, and blocked counts on each handoff. Project decisions stay in the product scope or relevant ADR. Access that requires a human stays in the [human-action checklist](human-actions.md). Preserve task IDs and record scope changes here.\n"
-  },
-  {
-    "id": "repository/docs/project/implementation-plan",
-    "title": "MNS Suporte Implementation Plan",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "V1 work",
-    "anchor": "v1-work",
-    "text": "V1 work\nTask\nDeliverable and acceptance\nStatus\nEvidence or dependency\nPJ-01\nEstablish the GitHub repository with the owner-approved visibility. Verify the default branch, vulnerability alerts and enforced CI gate.\ncompleted\nThe owner made the repository public. The default branch is `main` and vulnerability alerts are enabled. The [active ruleset](https://github.com/GabriellMDias/mns-suporte/rules/28185604) requires pull requests with the GitHub Actions `Orion required gate` check passing on an up-to-date branch and blocks force pushes and deletion. The [latest CI on main](https://github.com/GabriellMDias/mns-suporte/actions/runs/45690528209) passed.\nPJ-02\nRecord actors, scope, data ownership, first-release acceptance and the future AI boundary.\ncompleted\n[Approved scope and acceptance](product-scope.md).\nPJ-06\nImplement Meta callback verification and signed webhook ingestion. Verify the challenge, exact-byte HMAC, incoming identity fields and recipient scope with synthetic requests.\ncompleted\n[Webhook tests](../../apps/api/test/whatsapp/webhook.test.ts) passed. The [API guide](../../apps/api/README.md#whatsapp-webhook) documents configuration.\nPJ-07\nPersist incoming messages before acknowledgement and deduplicate replays, including concurrent delivery, using the restricted database role.\ncompleted\n[Webhook integration tests](../../apps/api/test/whatsapp/webhook.test.ts) verified concurrent replays, PostgreSQL grants and failure acknowledgement.\nPJ-08\nImplement the Meta outbound adapter and durable sends. Test text and interactive replies, safe retries and delivery status handling.\ncompleted\n[Adapter](../../apps/api/test/whatsapp/graph-client.test.ts), [outbox and delivery](../../apps/api/test/whatsapp/outbox.test.ts), and [worker lifecycle](../../apps/api/test/whatsapp/dispatch-worker.test.ts) verified with a synthetic Meta transport and migrated PostgreSQL. Live pilot remains under PJ-17.\nPJ-09\nImplement the GLPI adapter and exact directory lookup. Test scoped credentials, timeouts, session renewal and explicit outcomes for mutations.\ncompleted\n[Seven contract and transport tests](../../apps/api/test/glpi/client.test.ts) passed. Company GLPI testing remains under [PH-08](human-actions.md#ph-08) and PJ-17.\nPJ-10\nVerify and persist employee identity with short-lived, rate-limited email challenges. Test invalid, replayed and expired codes, and access isolation between employees.\ncompleted\n[Identity integration](../../apps/api/test/whatsapp/identity.test.ts) and [SMTP TLS checks](../../apps/api/test/whatsapp/verification-mail.test.ts) passed. PJ-11 connects these operations to the signed conversation. The live relay remains under [PH-09](human-actions.md#ph-09) and PJ-17.\nPJ-11\nImplement the menu, guided intake, resumable drafts, confirmation, editing and cancellation. Test ordinary navigation and restart recovery.\ncompleted\n[Signed conversation integration](../../apps/api/test/whatsapp/conversation.test.ts) covers runtime wiring, code recovery, draft restart, stale review buttons and sender isolation. Intake collects the employee's title and description, with optional media at review. Existing drafts preserve their description and media. The signed integration verifies the menu and GLPI payload. Submission and listing remain under PJ-13 and PJ-14.\nPJ-12\nProvide approved static troubleshooting with a direct path to open a ticket. Record whether it helped.\ncompleted\n[Guidance tests](../../apps/api/test/whatsapp/troubleshooting.test.ts) cover selection, resolution and bypass. The [conversation integration](../../apps/api/test/whatsapp/conversation.test.ts) verifies restart and durable feedback for signed input.\nPJ-13\nCreate GLPI tickets with attachments and confirmed summaries. Test duplicates, ambiguous creation outcomes and recoverable attachment failures.\ncompleted\n[Signed conversation integration](../../apps/api/test/whatsapp/conversation.test.ts) covers confirmed fields and media upload with provider fixtures. [Worker recovery tests](../../apps/api/test/whatsapp/ticket-submission.test.ts) cover concurrent claims, ambiguous creation and attachment recovery. Live acceptance remains under PJ-17.\nPJ-14\nList the employee's open GLPI tickets and show authorized ticket details. Test ownership before disclosure and preserve existing ticket access through verified identity.\ncompleted\n[GLPI contract tests](../../apps/api/test/glpi/client.test.ts) cover scoped paging and actor roles. [Signed conversation tests](../../apps/api/test/whatsapp/conversation.test.ts) cover legacy tickets, unauthorized lookups and binding changes. [Dispatch tests](../../apps/api/test/whatsapp/outbox.test.ts) exercise reauthorization on retry. Live acceptance remains under PJ-17.\nPJ-15\nNotify on public support replies, observed status changes and closure with the current solution. Capture consent at confirmation and honor opt-out. Verify retries and delivery tracking.\ncompleted\n[Closure lifecycle tests](../../apps/api/test/whatsapp/closure.test.ts) cover public replies, status, one formatted closure with the current solution, opt-out, GLPI retries and delivery status. [Graph fixtures](../../apps/api/test/whatsapp/graph-client.test.ts) cover the approved-template payload and service-window behavior. Live Meta approval and use remain under [PH-07](human-actions.md#ph-07) and PJ-17.\nPJ-16\nPackage and document operation with a container, production configuration, restricted database access, retention, backup and restore, sanitized diagnostics, alerts and recovery procedures. Verify local deployment and rollback rehearsal.\ncompleted\nThe [disposable Compose rehearsal](../../infra/rehearse.mjs) verified startup, restricted roles, retention and alerts, encrypted backup, corruption and duplicate rejection, fresh restore and rollback to the previous Git image with data intact. The [runbook](../runbooks/v1-deployment.md) covers hosting and cutover. Company access remains under [PH-10](human-actions.md#ph-10).\nPJ-19\nTriage GitHub dependency alerts and upgrade affected dependencies or document verified non-applicability. Revalidate the lockfile and runtime boundaries before the pilot.\ncompleted\nAll eight baseline alerts were addressed. `pnpm audit` and `pnpm audit --prod` reported zero known findings. The API uses patched minimatch, the migration toolchain uses patched Effect, the web build uses patched Seroval, and the test toolchain uses patched glob. The [Compose rehearsal](../../infra/rehearse.mjs) checks that Prisma CLI and Effect stay out of the API image. [Dependabot alerts](https://github.com/GabriellMDias/mns-suporte/security/dependabot).\nPJ-17\nRun the release acceptance suite against disposable infrastructure, then run a pilot with the test Meta number, authorized GLPI instance and mail relay. Verify real delivery and draft recovery.\ncompleted\nThe [signed conversation suite](../../apps/api/test/whatsapp/conversation.test.ts) passed with synthetic providers. In the authorized [local pilot](../runbooks/v1-deployment.md#local-webhook-pilot), Meta verified the restricted HTTPS callback and delivered messages. The pilot verified corporate mailbox onboarding, requester isolation, synthetic ticket creation and attachment recovery, WhatsApp ticket consultation, and closure delivery within the customer service window. A worker restart recovered a guided draft, and a workstation restart preserved verified identities, consent, and delivery history.\nPJ-20\nSupport independently verified WhatsApp accounts for one GLPI user. Give authorized IT staff a masked list and per-link revocation.\ncompleted\n[Identity integration](../../apps/api/test/whatsapp/identity.test.ts) verifies two WhatsApp accounts, scoped access and revocation. [PH-12](human-actions.md#ph-12) tracks operator access for the company deployment.\nPJ-18\nReconcile active legacy notifications and onboard verified employees. Deploy, verify smoke checks and supervise the switch to the corporate support number.\nin progress\nThe owner confirmed the server deployment and reported that the application is working. The company server requires the directory-enabled release, its migration, and the approved template setting. Legacy notification reconciliation and live delivery of directory-based closures remain unverified.\n"
-  },
-  {
-    "id": "repository/docs/project/implementation-plan",
-    "title": "MNS Suporte Implementation Plan",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "Plan changes and later work",
-    "anchor": "plan-changes-and-later-work",
-    "text": "Plan changes and later work\nThe detailed closure template for PJ-15 uses the ticket number, title, and solution. Meta approved it on the corporate WhatsApp account. Activation requires deploying this backend and configuring the approved template name.\nNumbers already recorded in GLPI can be recognized directly. Users without a unique active match use the standard email verification flow.\nPJ-10 issues six-digit email codes, including leading zeros. Signed input tests cover protected code handling and preserve numeric support text for verified senders.\nPJ-20 can record a newly verified WhatsApp phone in an available GLPI contact field. Adapter and signed conversation tests cover the provider write and the cases that require IT review.\nMeta verified the replacement local pilot callback for PJ-20 and retained the pilot account subscription and `messages` field. The previous test identity expired locally. The second WhatsApp account completed corporate email onboarding, linked to the same GLPI user, and read the menu. The first account can link again through the same flow.\nPJ-20 checks signed numbers before prompting for email. The signed conversation coverage includes first-contact recognition and revocation fallback. Company-directory queries verified the searchable contact fields in a read-only session.\nPJ-15 uses the GLPI closure timestamp to discover currently closed tickets from any origin. [Closure coverage](../../apps/api/test/whatsapp/closure.test.ts) includes independent requesters without a local link, overlapping scans, opt-out, and dispatch revalidation. The [signed provider fixture](../../apps/api/test/whatsapp/conversation.test.ts) delivers the approved template for an older GLPI ticket. Live delivery remains under PJ-18.\nThe menu, successful verification, and closure notices can greet verified requesters by their GLPI first name. The sender supports the personalized four-parameter utility template, with activation under PJ-18.\nPJ-03 was the generic first module. PJ-06 through PJ-15 replace it with independently verifiable product capabilities.\nPJ-04 remains outside V1. The web shell already provides the local documentation portal and is available for a future operator interface.\nPJ-05 is split across PJ-10 and PJ-16. Corporate email verification is the V1 identity mechanism, with deployment work verified independently.\nPost-V1 candidates include supplementing tickets over WhatsApp, known incident notices, an editorial knowledge base, and optional AI guidance and summarization. The [AI extension boundary](product-scope.md#ai-extension) governs that work. These items are outside the V1 progress denominator.\n"
-  },
-  {
-    "id": "repository/docs/project/implementation-plan",
-    "title": "MNS Suporte Implementation Plan",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "Web operations",
-    "anchor": "web-operations",
-    "text": "Web operations\nThe [web operations plan](web-operations-plan.md) tracks administrative sessions, the product interface, operational monitoring, delivery recovery, pricing, and settings.\n"
-  },
-  {
-    "id": "repository/docs/project/product-scope",
-    "title": "MNS Suporte Product Scope",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "MNS Suporte Product Scope",
-    "anchor": "mns-suporte-product-scope",
-    "text": "MNS Suporte Product Scope\n[Implementation plan](implementation-plan.md) · [Project README](../../README.md)\nMNS Suporte is an internal IT support channel for MNS employees. Employees use WhatsApp to open and consult GLPI tickets and receive progress notices. The IT team receives and resolves the tickets in GLPI. The V1 menu and employee-facing prompts use Brazilian Portuguese.\n"
-  },
-  {
-    "id": "repository/docs/project/product-scope",
-    "title": "MNS Suporte Product Scope",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "V1 workflow",
-    "anchor": "v1-workflow",
-    "text": "V1 workflow\nAsk for the employee's corporate email and verify it against one active GLPI user. Recognize a signed WhatsApp number when it matches the contact fields of that user uniquely and exactly. In other cases, verify control of the corporate mailbox with a short-lived code. Bind each WhatsApp account independently in MNS Suporte. IT can list and individually revoke links in the protected administration panel. Limit challenges and attempts, and use neutral replies during lookup.\nOffer to open a ticket or list the employee's open tickets.\nAsk the employee for a title and a description and keep a resumable draft. Offer a relevant static instruction when one exists. The employee can mark it helpful, request more support, or skip to the review.\nShow the employee's title and allow optional photos, audio or PDFs at review. Explain that confirmation includes opt-in to WhatsApp ticket updates and provide an opt-out command. On confirmation, send the title and description to GLPI and attach any media. Leave category, location and impact to GLPI defaults, business rules and IT triage. Confirm creation after obtaining the GLPI ticket ID. Surface attachment failures independently from ticket creation.\nCheck ownership in GLPI before displaying ticket details. Notify opted-in requesters of public support replies and observed status changes. Send new GLPI closure notifications to requesters with eligible directory numbers across all ticket origins, subject to opt-out. Include the accepted solution when available. Use the approved closure template outside that window when available.\nEmail password reset was retired from the product scope. The verification code proves access to the mailbox for onboarding.\n"
-  },
-  {
-    "id": "repository/docs/project/product-scope",
-    "title": "MNS Suporte Product Scope",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "Delivery and data boundaries",
-    "anchor": "delivery-and-data-boundaries",
-    "text": "Delivery and data boundaries\nMeta Cloud API carries conversations. Use a TLS webhook, verify its requests, scope incoming events to the configured business number, and persist supported inbound messages before acknowledging them. Use the business-scoped sender identifier when available and retain a supplied phone number only where needed for identity continuity and routing.\nGLPI remains authoritative for employee directory records, ticket ownership, tickets, attachments and ticket status. Its service account receives scoped permissions. A unique match for the signed WhatsApp number on an active GLPI user allows recognition before email entry. After an email code verifies a WhatsApp account, the bot can add its signed phone number to an available employee contact field. The local link remains usable when the directory update requires IT review.\nPostgreSQL owns verified links, in-progress conversations, integration delivery state and job deduplication. Treat identifiers, user-provided support content and attachments as restricted. Exclude them from routine logs, keep media references only while needed for delivery to GLPI, and establish automated retention before real traffic.\nRecord ambiguous provider outcomes for reconciliation. A missing response after ticket submission may hide a successful creation. Replays or restarts must preserve the original intent and must not create a second ticket.\nExisting GLPI tickets remain in GLPI. Recognize legacy numbers through current GLPI contacts. Discover future closures by their GLPI closure date and reconcile any outstanding legacy notifications before cutover.\n"
-  },
-  {
-    "id": "repository/docs/project/product-scope",
-    "title": "MNS Suporte Product Scope",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "AI extension",
-    "anchor": "ai-extension",
-    "text": "AI extension\nThe conversation service owns its state and the complete guided flow. An optional assistant may return candidate field values, approved knowledge article references and a draft summary. Application rules validate those outputs and require employee review before ticket creation. On timeout, unavailability or lack of relevant guidance, continue from the saved step with the guided prompts. Limit context to approved content and the minimum necessary support data. Treat user messages and retrieved articles as untrusted input. AI receives no write capability in GLPI.\n"
-  },
-  {
-    "id": "repository/docs/project/product-scope",
-    "title": "MNS Suporte Product Scope",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "Release acceptance",
-    "anchor": "release-acceptance",
-    "text": "Release acceptance\nAn employee can verify ownership of their corporate mailbox, resume a draft after restart, open a ticket with an attachment, consult their own tickets and receive a closure notice in the test environment.\nEvery core flow works with the guided messages alone.\nReplayed or concurrent inbound deliveries do not duplicate tickets. A GLPI outage preserves the draft and permits safe recovery.\nAnother employee cannot view ticket details or trigger actions with a stale or unverified messenger identity.\nRelease evidence includes local validation, a pilot on real service boundaries, backup and restore checks, and a supervised cutover rehearsal.\n"
-  },
-  {
-    "id": "repository/docs/project/web-operations-plan",
-    "title": "Web operations implementation plan",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "Web operations implementation plan",
-    "anchor": "web-operations-implementation-plan",
-    "text": "Web operations implementation plan\n[Product implementation plan](implementation-plan.md) · [Human actions](human-actions.md) · [Deployment and rollback](../runbooks/web-operations.md)\nThe baseline is the published directory-closure implementation on main.\nPostgreSQL owns operational records. GLPI remains authoritative for ticket and\nrequester data. The browser uses the same-origin generated SDK.\nStage\nImplementation and acceptance evidence\nStatus\nAdministrative foundation\nEnvironment-configured scrypt credentials accept username or email and a six-character minimum. The console uses revocable account-wide PostgreSQL sessions, origin validation, shared throttling, login and theme persistence. The previous scoped bearer boundary and link revocation remain available. The API integration tests and Chromium login, reload, logout and theme journeys passed in isolation.\nImplemented\nObservability\nOverview, grouped activity charts, period filters, real queue counts and health from recent evidence. PostgreSQL readiness uses a bounded read. Browser journeys verified dashboard values against seeded database records and showed unobserved integrations as unverified.\nImplemented\nSupport sessions\nInstrumented activity advances with the durable inbound processor. Lists, filters, pagination, retained messages, draft, support steps and submission details are read-only. Chromium verified list and detail views. PostgreSQL tests verified bounded retention cleanup without a content history extension.\nImplemented\nDelivery and recovery\nThe outbox monitor uses persisted statuses and safe diagnostics. GLPI reconciliation checks exact draft reference and requester before recording a confirmed existing ticket. It records audit evidence and preserves attachment outcomes. Signed Meta evidence reconciles outbound statuses. Integration tests covered rejection, successful reconciliation and idempotency.\nImplemented\nPricing\nSigned per-message metadata, decimal estimates, immutable Brazil rates, coverage, and budget views. Repeated status webhooks do not double-count. Estimates remain distinct from the invoice. The production rate card, account currency and analytics access require confirmation under PH-14.\nImplemented\nOperational settings\nContact override, new intake and new suggestions, currency and budget. Changes apply on the next eligible operation, use revision checks, and are audited. Tests enforce defaults and in-progress draft behavior.\nImplemented\nValidation and deployment\nAdditive migration and runtime grants passed PostgreSQL 16 rehearsal. The API suite passed with a disposable native fixture, and 20 Playwright journeys passed. The Chromium dashboard was verified against an isolated API and PostgreSQL in both themes and at desktop and mobile sizes. The repository gate uses Docker for Testcontainers. Staging, official pricing reconciliation and production operations remain under PH-13 and PH-14.\nLocal evidence recorded, staging pending\n"
-  },
-  {
-    "id": "repository/docs/project/web-operations-plan",
-    "title": "Web operations implementation plan",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "Architecture and artifacts",
-    "anchor": "architecture-and-artifacts",
-    "text": "Architecture and artifacts\n`apps/api/src/features/whatsapp/admin/` owns session verification, operational\nprojections, rates, settings, recovery and their executable API contracts.\nThe existing WhatsApp feature owns signed webhook processing, queue workers,\nthe guided conversation and GLPI authorization. Its retention windows and\nauthority over provider-side operations continue to apply.\n`apps/web/src/features/admin/` owns the product shell and operator workflows.\nInternal Orion documentation retains its build-time isolation.\n`20261204000000_whatsapp_web_operations` adds the console schema. `20261204190000_whatsapp_outbound_ticket_reference`\nassociates each outgoing reply with its exact ticket when known. The\nleast-privilege grants and bounded maintenance accompany the release. The\ngenerated schema, API contract, SDK and local documentation match their\nauthoring sources.\nThe [browser session ADR](../adr/0019-isolate-browser-administration-from-whatsapp-identity.md)\nrecords the scoped product decision. The [deployment runbook](../runbooks/web-operations.md)\ndefines metric and cost semantics, retention, release preconditions and\nrollback. No live Meta, SMTP or GLPI transactions were used for this validation.\n"
-  },
-  {
-    "id": "repository/docs/README",
-    "title": "Documentation Task Index",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "Documentation Task Index",
-    "anchor": "documentation-task-index",
-    "text": "Documentation Task Index\nChoose the route relevant to the change, then use the policy's headings and source links for focused reading. Related policies apply when the change crosses their boundaries. The repository has an API runtime with composable modules and PostgreSQL support, a generated SDK, and a web application shell with this portal; the README's [Current state](../README.md#current-state) says which modules this repository composes. [Selected technologies](architecture/technology-decisions.md) are not proof of [implemented commands](validation.md).\n"
-  },
-  {
-    "id": "repository/docs/README",
-    "title": "Documentation Task Index",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "Find the smallest useful context",
-    "anchor": "find-the-smallest-useful-context",
-    "text": "Find the smallest useful context\nRead the root and applicable nested `AGENTS.md`, then select the task route below. Read related policies only when the change crosses their boundaries.\nFollow the owner to its canonical source and relevant tests. For a complete implemented example, see [Orion's reference implementation](project-derivation.md#orions-reference-implementation). For commands, use [setup](setup.md) and [validation](validation.md).\nConsult the [technology map](architecture/technology-decisions.md) and governing ADR for an architectural choice or rationale. Accepted ADRs preserve decision-time context; their future-tense examples are not current command inventories.\nIf implementation and policy disagree, record the discrepancy and resolve it within the task's scope. Do not infer that a requirement is implemented or weaken it to match a gap.\n[Contributing](contributing.md#documentation-ownership) owns documentation responsibilities. The implementation plan owns execution status and the human-action checklist owns actual owner/access prerequisites; the README's [Current state](../README.md#current-state) links this repository's copies. Neither activates conditional deployment work.\n"
-  },
-  {
-    "id": "repository/docs/README",
-    "title": "Documentation Task Index",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "Architecture and implementation",
-    "anchor": "architecture-and-implementation",
-    "text": "Architecture and implementation\nTask\nAuthoritative policy\nExecute or track implementation work\nThe implementation plan linked from the README's [Current state](../README.md#current-state)\nStart a new project from Orion, check its provenance, or upgrade its Orion baseline\n[Start and upgrade a project from Orion](project-derivation.md)\nName a stable Orion foundation release or assess derived-project compatibility\n[Foundation versioning](versioning.md)\nChange agent instruction files or tool compatibility adapters\n[Agent instructions](architecture/agent-instructions.md)\nReproduce development setup, local execution, and the validation gate\n[Development setup](setup.md)\nRun the living API/data/component portal and understand its architecture\n[Portal setup](setup.md#living-documentation-portal), [living documentation](architecture/living-documentation.md)\nResolve owner decisions, external access, or other human prerequisites\nThe human-action checklist linked from the README's [Current state](../README.md#current-state)\nAdd an API module or web workflow\n[API runtime](../apps/api/README.md#modules), [web workflow](../apps/web/README.md#modules)\nStudy a complete implemented example across database, API, SDK, and UI\n[Orion's reference implementation](project-derivation.md#orions-reference-implementation)\nEvaluate architectural tradeoffs or exceptions\n[Principles](architecture/principles.md)\nFind selected technology decisions\n[Technology decisions](architecture/technology-decisions.md)\nPlace code or create an application/package\n[Repository structure](architecture/repository-structure.md), [application boundaries](architecture/application-boundaries.md)\nAdd imports or shared dependencies\n[Dependency rules](architecture/dependency-rules.md)\nReuse or create React components, extend their catalog, or define product styling/themes\n[Component architecture and design practices](architecture/web-components.md)\nModel failures and translate boundaries\n[Error handling](architecture/error-handling.md)\nAdd configuration\n[Configuration](architecture/configuration.md)\nChoose test coverage and execution layers\n[Testing strategy](architecture/testing-strategy.md), [validation availability](validation.md)\nChange independently deployed or persisted contracts\n[Versioning and compatibility](architecture/versioning-and-compatibility.md)\nHandle delivery, retries, and external side effects\n[Delivery and side effects](architecture/delivery-and-side-effects.md)\nImplement CI or dependency automation\n[Continuous integration](architecture/continuous-integration.md)\nChange backend execution or regenerate derived references\n[Backend execution and generated artifacts](architecture/backend-execution-and-generated-artifacts.md)\nRun or extend the current API feature\n[API runtime](../apps/api/README.md), [API-local instructions](../apps/api/AGENTS.md), [generated OpenAPI](generated/api/openapi.json)\nRun or extend the web workflow or generated SDK\n[Web workflow](../apps/web/README.md), [web-local instructions](../apps/web/AGENTS.md), [SDK source](../packages/sdk/src/index.ts)\nChange the SDK public surface or generated types\n[SDK package guide](../packages/sdk/README.md), [SDK-local instructions](../packages/sdk/AGENTS.md)\n"
-  },
-  {
-    "id": "repository/docs/README",
-    "title": "Documentation Task Index",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "APIs and data",
-    "anchor": "apis-and-data",
-    "text": "APIs and data\nTask\nAuthoritative policy\nDesign an operation or generate a client\n[API principles](api/principles.md)\nExpose an error\n[API error contract](api/error-contract.md)\nEvolve, deprecate, or retire an API contract\n[API versioning](api/versioning.md)\nModel persistent data and ownership\n[Database principles](database/principles.md)\nChange durable schema or migration history\n[Migrations](database/migrations.md)\nEstablish release status, test upgrades, or plan application/database recovery\n[Release and evolution workflow](database/release-evolution.md)\nDocument or generate database reference\n[Schema documentation](database/schema-documentation.md)\nInspect the migrated database schema\n[Generated database reference](generated/database/schema.md)\nFind the current machine-readable API contract and public errors\n[OpenAPI 3.1](generated/api/openapi.json), [generated error registry](generated/api/errors.md)\nInspect API configuration names, types, defaults, and visibility\n[Generated configuration reference](generated/configuration/api.md), [configuration policy](architecture/configuration.md)\nFind the generated frontend component reference\n[Web component reference](generated/components/web.md), [component-owned metadata](../apps/web/src/components.docs.json)\nProtect atomicity or concurrent writes\n[Transactions and concurrency](database/transactions-and-concurrency.md)\n"
-  },
-  {
-    "id": "repository/docs/README",
-    "title": "Documentation Task Index",
-    "group": "Project guides",
-    "kind": "repository",
-    "heading": "Reliability",
-    "anchor": "reliability",
-    "text": "Reliability\nTask\nAuthoritative policy\nSelect or integrate diagnostic signals\n[Observability](reliability/observability.md)\nAdd structured events\n[Logging](reliability/logging.md)\nInstrument causal execution and propagation\n[Tracing](reliability/tracing.md)\nAdd measurements and bounded dimensions\n[Metrics](reliability/metrics.md)\nCapture and group unexpected failures\n[Error reporting](reliability/error-reporting.md)\nChange startup, liveness, readiness, or shutdown\n[Health checks](reliability/health-checks.md)\nCreate actionable alerts\n[Alerting](reliability/alerting.md)\n"
   }
 ]
