@@ -232,6 +232,8 @@ export function CostsPage() {
   );
 }
 
+const publicReplyTemplate = "mns_chamado_nova_resposta_v1";
+
 function SettingsForms({ data }: { data: Settings }) {
   const client = useQueryClient();
   async function update(saved: Settings) {
@@ -264,6 +266,8 @@ function SettingsForms({ data }: { data: Settings }) {
               currency: form.get("currency") as SettingsInput["currency"],
               intakeEnabled: form.has("intake"),
               guidanceEnabled: form.has("guidance"),
+              publicReplyTemplateEnabled:
+                form.get("publicReplyTemplate") === publicReplyTemplate,
             });
           }}
         >
@@ -295,6 +299,22 @@ function SettingsForms({ data }: { data: Settings }) {
             />
             Oferecer novas sugestões de autoatendimento.
           </label>
+          <div className="mns-filters">
+            <label>
+              Modelo de resposta pública fora de 24 horas
+              <select
+                name="publicReplyTemplate"
+                defaultValue={
+                  data.publicReplyTemplateEnabled ? publicReplyTemplate : ""
+                }
+              >
+                <option value="">Desativado</option>
+                <option value={publicReplyTemplate}>
+                  {publicReplyTemplate}
+                </option>
+              </select>
+            </label>
+          </div>
           <div className="mns-filters">
             <TextField
               label="Orçamento mensal"

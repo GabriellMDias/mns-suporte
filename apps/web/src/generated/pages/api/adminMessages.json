@@ -134,6 +134,8 @@
                     "id",
                     "userId",
                     "phone",
+                    "phoneNumber",
+                    "email",
                     "kind",
                     "purpose",
                     "state",
@@ -160,6 +162,15 @@
                       ]
                     },
                     "phone": {
+                      "anyOf": [{ "type": "string" }, { "type": "null" }]
+                    },
+                    "phoneNumber": {
+                      "anyOf": [
+                        { "type": "string", "pattern": "^[1-9][0-9]{5,14}$" },
+                        { "type": "null" }
+                      ]
+                    },
+                    "email": {
                       "anyOf": [{ "type": "string" }, { "type": "null" }]
                     },
                     "kind": { "type": "string" },
@@ -231,6 +242,8 @@
                 "id",
                 "userId",
                 "phone",
+                "phoneNumber",
+                "email",
                 "kind",
                 "purpose",
                 "state",
@@ -257,6 +270,15 @@
                   ]
                 },
                 "phone": {
+                  "anyOf": [{ "type": "string" }, { "type": "null" }]
+                },
+                "phoneNumber": {
+                  "anyOf": [
+                    { "type": "string", "pattern": "^[1-9][0-9]{5,14}$" },
+                    { "type": "null" }
+                  ]
+                },
+                "email": {
                   "anyOf": [{ "type": "string" }, { "type": "null" }]
                 },
                 "kind": { "type": "string" },
@@ -327,6 +349,12 @@
           "required": true
         },
         { "name": "items[].phone", "type": "string | null", "required": true },
+        {
+          "name": "items[].phoneNumber",
+          "type": "string (pattern ^[1-9][0-9]{5,14}$) | null",
+          "required": true
+        },
+        { "name": "items[].email", "type": "string | null", "required": true },
         { "name": "items[].kind", "type": "string", "required": true },
         {
           "name": "items[].purpose",

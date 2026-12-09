@@ -125,6 +125,7 @@ export const whatsAppModule: ApiModule = {
           config: whatsappAdmin,
           evidence,
           supportContact: whatsappConversation?.supportContact,
+          readUserEmails: glpi?.readUserEmails,
           readAttachment: config.outbound
             ? createWhatsAppMediaReader(
                 config.phoneNumberId,

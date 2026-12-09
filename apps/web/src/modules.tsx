@@ -11,6 +11,11 @@ const positive = (value: unknown, maximum = Number.MAX_SAFE_INTEGER) =>
     : undefined;
 const option = <T extends string>(value: unknown, choices: readonly T[]) =>
   choices.find((choice) => choice === value);
+const uuid = (value: unknown) =>
+  typeof value === "string" &&
+  /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value)
+    ? value
+    : undefined;
 const day = (value: unknown) =>
   typeof value === "string" && /^20[2-9][0-9]-[0-9]{2}-[0-9]{2}$/.test(value)
     ? value
@@ -63,11 +68,7 @@ const sessions = createRoute({
         : undefined,
     state: option(search.state, ["active", "closed", "issue"] as const),
     order: option(search.order, ["asc", "desc"] as const),
-    id:
-      typeof search.id === "string" &&
-      /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(search.id)
-        ? search.id
-        : undefined,
+    id: uuid(search.id),
     messages: positive(search.messages, 500),
   }),
   component: lazyRouteComponent(
@@ -76,6 +77,7 @@ const sessions = createRoute({
   ),
 });
 type MessageSearch = ReturnType<typeof range> & {
+  id?: string;
   page?: number;
   userId?: number;
   ticketId?: number;
@@ -91,6 +93,7 @@ const messages = createRoute({
   path: "/mensagens",
   validateSearch: (search: Record<string, unknown>): MessageSearch => ({
     ...range(search),
+    id: uuid(search.id),
     page: positive(search.page, 500),
     userId: positive(search.userId),
     ticketId: positive(search.ticketId),

@@ -43,6 +43,7 @@ The V1 denominator is the number of rows in [V1 work](#v1-work). Count a row as 
 - PJ-15 uses the GLPI closure timestamp to discover currently closed tickets from any origin. [Closure coverage](../../apps/api/test/whatsapp/closure.test.ts) includes independent requesters without a local link, overlapping scans, opt-out, and dispatch revalidation. The [signed provider fixture](../../apps/api/test/whatsapp/conversation.test.ts) delivers the approved template for an older GLPI ticket. Live delivery remains under PJ-18.
 
 - The menu, successful verification, and closure notices can greet verified requesters by their GLPI first name. The sender supports the personalized four-parameter utility template, with activation under PJ-18.
+- The console can enable the approved public reply template outside the WhatsApp service window. The worker keeps the notification and full-reply cursors separately so that a requester can receive the public text after responding. [Closure worker tests](../../apps/api/test/whatsapp/closure.test.ts) cover the notification and resumed delivery. Live activation remains under PJ-18.
 
 - PJ-03 was the generic first module. PJ-06 through PJ-15 replace it with independently verifiable product capabilities.
 - PJ-04 remains outside V1. The web shell already provides the local documentation portal and is available for a future operator interface.

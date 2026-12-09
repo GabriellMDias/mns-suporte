@@ -55,6 +55,8 @@
                   "id",
                   "userId",
                   "phone",
+                  "phoneNumber",
+                  "email",
                   "startedAt",
                   "lastAt",
                   "phase",
@@ -78,6 +80,15 @@
                     ]
                   },
                   "phone": {
+                    "anyOf": [{ "type": "string" }, { "type": "null" }]
+                  },
+                  "phoneNumber": {
+                    "anyOf": [
+                      { "type": "string", "pattern": "^[1-9][0-9]{5,14}$" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "email": {
                     "anyOf": [{ "type": "string" }, { "type": "null" }]
                   },
                   "startedAt": { "type": "string", "format": "date-time" },
@@ -272,6 +283,8 @@
               "id",
               "userId",
               "phone",
+              "phoneNumber",
+              "email",
               "startedAt",
               "lastAt",
               "phase",
@@ -295,6 +308,13 @@
                 ]
               },
               "phone": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+              "phoneNumber": {
+                "anyOf": [
+                  { "type": "string", "pattern": "^[1-9][0-9]{5,14}$" },
+                  { "type": "null" }
+                ]
+              },
+              "email": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
               "startedAt": { "type": "string", "format": "date-time" },
               "lastAt": { "type": "string", "format": "date-time" },
               "phase": { "type": "string" },
@@ -488,6 +508,12 @@
           "required": true
         },
         { "name": "session.phone", "type": "string | null", "required": true },
+        {
+          "name": "session.phoneNumber",
+          "type": "string (pattern ^[1-9][0-9]{5,14}$) | null",
+          "required": true
+        },
+        { "name": "session.email", "type": "string | null", "required": true },
         {
           "name": "session.startedAt",
           "type": "string (date-time)",

@@ -4,6 +4,7 @@ import { Value } from "typebox/value";
 const replyText = Type.String({ minLength: 1, maxLength: 4096 });
 export const detailedClosureTemplateName = "mns_chamado_encerrado_v2";
 export const personalizedClosureTemplateName = "mns_chamado_encerrado_v3";
+export const publicReplyTemplateName = "mns_chamado_nova_resposta_v1";
 const replyButton = Type.Object(
   {
     id: Type.String({ pattern: "^[A-Za-z0-9_.:-]{1,256}$" }),
@@ -78,6 +79,15 @@ const payloadSchema = Type.Object(
               { additionalProperties: false },
             ),
           ),
+          followupNotice: Type.Optional(
+            Type.Object(
+              {
+                greeting: Type.String({ minLength: 1, maxLength: 61 }),
+                title: Type.String({ minLength: 1, maxLength: 160 }),
+              },
+              { additionalProperties: false },
+            ),
+          ),
           event: Type.Optional(
             Type.Union([Type.Literal("status"), Type.Literal("followup")]),
           ),
@@ -118,7 +128,9 @@ export function isOutboundPayload(
   )
     return false;
   if (payload.closure) {
-    const { consentId, directoryClosedAt, details, event } = payload.closure;
+    const { consentId, directoryClosedAt, details, event, followupNotice } =
+      payload.closure;
+    if (followupNotice && (event !== "followup" || details)) return false;
     if (directoryClosedAt !== undefined) {
       if (consentId || event || !details || payload.recipient.kind !== "phone")
         return false;

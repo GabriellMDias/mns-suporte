@@ -15,6 +15,11 @@ const dateParts = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "America/Sao_Paulo",
 });
 export const today = () => dateParts.format(new Date());
+export function whatsAppNumber(number: string) {
+  const brazil = /^55([0-9]{2})([0-9]{4,5})([0-9]{4})$/.exec(number);
+  return brazil ? `+55 (${brazil[1]}) ${brazil[2]}-${brazil[3]}` : "+" + number;
+}
+
 export const fmt = (n: number) => n.toLocaleString("pt-BR");
 export const money = (value: string | null, currency: string) =>
   value === null
@@ -110,6 +115,7 @@ export const phaseLabels: Record<string, string> = {
 };
 export const typeLabels: Record<string, string> = {
   text: "Texto",
+  template: "Modelo da Meta",
   buttons: "Resposta interativa",
   reply: "Seleção de opção",
   image: "Imagem",

@@ -6,10 +6,15 @@ import {
   closurePollIntervalMs,
   directoryClosureNoticeId,
   directoryClosureOptedOut,
+  isPublicReplyTemplateEnabled,
   readCustomerWindow,
 } from "./closure-preferences.js";
 import { scopeOf } from "./identity-code.js";
-import { readRecipient, recipientIdentity } from "./outbound-contract.js";
+import {
+  readRecipient,
+  recipientIdentity,
+  type OutboundPayload,
+} from "./outbound-contract.js";
 import { enqueueWhatsAppReply } from "./outbox.js";
 import { ticketStatuses } from "./ticket-query.js";
 
@@ -18,7 +23,13 @@ const retryMs = 15 * 60_000;
 const noticeLifetimeMs = 48 * 60 * 60_000;
 const closedWatchMs = 7 * 24 * 60 * 60 * 1000;
 const followupsPerPoll = 20;
-type NoticeCursor = { status: number; followupId: number; closedAt?: string };
+type NoticeCursor = {
+  status: number;
+  followupId: number;
+  followupNoticeId?: number;
+  closedAt?: string;
+};
+type FollowupNotice = NonNullable<OutboundPayload["closure"]>["followupNotice"];
 function readCursor(value: unknown): NoticeCursor | undefined {
   if (!value || typeof value !== "object") return undefined;
   const cursor = value as Partial<NoticeCursor>;
@@ -33,6 +44,11 @@ function readCursor(value: unknown): NoticeCursor | undefined {
   return {
     status: cursor.status,
     followupId: cursor.followupId,
+    ...(typeof cursor.followupNoticeId === "number" &&
+    Number.isSafeInteger(cursor.followupNoticeId) &&
+    cursor.followupNoticeId > 0
+      ? { followupNoticeId: cursor.followupNoticeId }
+      : {}),
     ...(typeof cursor.closedAt === "string" &&
     Number.isFinite(Date.parse(cursor.closedAt))
       ? { closedAt: cursor.closedAt }
@@ -203,8 +219,26 @@ export function createClosureWorker(
       }
     }
 
+    const newPublicReply =
+      cursor &&
+      activity?.followups.some(
+        (item) =>
+          item.text &&
+          item.id > Math.max(cursor.followupId, cursor.followupNoticeId ?? 0),
+      );
+    const mayNotify =
+      newPublicReply && (await isPublicReplyTemplateEnabled(store));
+    const needsReplyGreeting =
+      mayNotify &&
+      !(await readCustomerWindow(
+        store,
+        businessPhoneId,
+        authorization.recipient,
+        clock(),
+      ));
     const firstName =
-      ticket.status === 6 && cursor?.status !== 6 && !directoryHandlesClosure
+      needsReplyGreeting ||
+      (ticket.status === 6 && cursor?.status !== 6 && !directoryHandlesClosure)
         ? await options.readUserFirstName?.(requesterId, signal)
         : undefined;
     if (signal.aborted) return true;
@@ -238,11 +272,17 @@ export function createClosureWorker(
       const next: NoticeCursor = {
         status: previous.status,
         followupId: previous.followupId,
+        ...(previous.followupNoticeId === undefined
+          ? {}
+          : { followupNoticeId: previous.followupNoticeId }),
       };
       const statusChanged = previous.status !== ticket.status;
+      const replyTemplateEnabled =
+        !window && trackActivity && (await isPublicReplyTemplateEnabled(tx));
       const optedOut =
-        closed && (await directoryClosureOptedOut(tx, requesterId));
-      const skipClosure = directoryHandlesClosure || optedOut;
+        (closed || replyTemplateEnabled) &&
+        (await directoryClosureOptedOut(tx, requesterId));
+      const skipClosure = directoryHandlesClosure || (closed && optedOut);
       const sendStatus =
         statusChanged &&
         !skipClosure &&
@@ -257,6 +297,18 @@ export function createClosureWorker(
       const remainingReplies =
         sendFollowups && unread.length > followups.length;
       const pendingFollowups = followups.some((item) => !!item.text);
+      const notices =
+        replyTemplateEnabled && !optedOut
+          ? unread
+              .filter(
+                (item) =>
+                  item.text && item.id > (previous.followupNoticeId ?? 0),
+              )
+              .slice(0, followupsPerPoll)
+          : [];
+      // The notice asks for a new message. Advancing this cursor keeps the full reply pending.
+      const lastNotice = notices.at(-1);
+      if (lastNotice) next.followupNoticeId = lastNotice.id;
       if (!cursor || sendFollowups || !pendingFollowups)
         next.followupId = Math.max(
           next.followupId,
@@ -281,7 +333,10 @@ export function createClosureWorker(
             ? null
             : new Date(
                 +checkedAt +
-                  (waitingForWindow ? retryMs : closurePollIntervalMs),
+                  (waitingForWindow &&
+                  !(pendingFollowups && replyTemplateEnabled)
+                    ? retryMs
+                    : closurePollIntervalMs),
               ),
         },
       });
@@ -296,7 +351,11 @@ export function createClosureWorker(
         (title || "Sem título");
       const solution =
         activity?.solution ?? "Nenhuma solução foi registrada no GLPI.";
-      const enqueue = async (body: string, event?: "status" | "followup") => {
+      const enqueue = async (
+        body: string,
+        event?: "status" | "followup",
+        followupNotice?: FollowupNotice,
+      ) => {
         const sameClosure =
           !event && directoryClosedAt && options.readClosurePhone;
         const id = sameClosure
@@ -319,9 +378,9 @@ export function createClosureWorker(
             id,
             businessPhoneId,
             expiresAt:
-              event || !templateConfigured
-                ? window!
-                : new Date(+checkedAt + noticeLifetimeMs),
+              followupNotice || (!event && templateConfigured)
+                ? new Date(+checkedAt + noticeLifetimeMs)
+                : window!,
             payload: {
               recipient: current.recipient,
               content: { type: "text", body },
@@ -330,7 +389,7 @@ export function createClosureWorker(
                 consentId,
                 ticketId,
                 ...(event
-                  ? { event }
+                  ? { event, ...(followupNotice ? { followupNotice } : {}) }
                   : {
                       details: {
                         title,
@@ -344,6 +403,27 @@ export function createClosureWorker(
           sameClosure ? "retain_first" : "validate",
         );
       };
+      if (notices.length) {
+        const greeting = firstName
+          ? firstName.slice(0, 60).toWellFormed() + "!"
+          : "tudo bem?";
+        const noticeTitle = closureTitle(ticket.title.replace(/\p{Cf}+/gu, " "))
+          .slice(0, 160)
+          .toWellFormed()
+          .trimEnd();
+        const body =
+          "Olá, " +
+          greeting +
+          "\n\nA equipe de TI respondeu ao seu chamado #" +
+          ticketId +
+          "." +
+          "\n\nTítulo: " +
+          noticeTitle +
+          "\n\nResponda a esta mensagem para receber a atualização por aqui.";
+        for (let index = 0; index < notices.length; index += 1) {
+          await enqueue(body, "followup", { greeting, title: noticeTitle });
+        }
+      }
       if (sendFollowups) {
         for (const item of followups) {
           if (item.text)

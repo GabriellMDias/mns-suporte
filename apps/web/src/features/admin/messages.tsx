@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
+import { Fragment } from "react";
 import { apiClient } from "../../api-client.js";
 import { Button } from "../../components.js";
 import {
@@ -17,6 +18,7 @@ import {
   stateLabels,
   Status,
   typeLabels,
+  whatsAppNumber,
 } from "./shared.js";
 
 const route = getRouteApi("/mensagens");
@@ -100,6 +102,7 @@ export function MessagesPage() {
   const navigate = route.useNavigate();
   const {
     view = "messages",
+    id,
     page = 1,
     state,
     submission,
@@ -134,6 +137,17 @@ export function MessagesPage() {
         }),
       ),
   });
+  const content = useQuery({
+    queryKey: [...adminKey, "message-content", id],
+    enabled: view === "messages" && !!id,
+    queryFn: async ({ signal }) =>
+      adminData(
+        await apiClient().GET("/admin/messages/{id}", {
+          params: { path: { id: id! } },
+          signal,
+        }),
+      ),
+  });
   const tickets = useQuery({
     queryKey: [...adminKey, "submissions", submissionQuery],
     enabled: view === "submissions",
@@ -153,7 +167,7 @@ export function MessagesPage() {
       adminData(await apiClient().GET("/admin/queues", { signal })),
   });
   const pagination = (next: number) =>
-    void navigate({ search: { ...search, page: next } });
+    void navigate({ search: { ...search, id: undefined, page: next } });
   return (
     <>
       <div className="mns-heading">
@@ -162,7 +176,9 @@ export function MessagesPage() {
           <PeriodSelect
             value={period}
             onChange={(next) =>
-              void navigate({ search: { ...search, ...next, page: 1 } })
+              void navigate({
+                search: { ...search, ...next, id: undefined, page: 1 },
+              })
             }
           />
         )}
@@ -197,6 +213,7 @@ export function MessagesPage() {
                 void navigate({
                   search: {
                     ...search,
+                    id: undefined,
                     page: 1,
                     state: (form.get("state") || undefined) as typeof state,
                     purpose: (form.get("purpose") ||
@@ -304,42 +321,107 @@ export function MessagesPage() {
                   </thead>
                   <tbody>
                     {list.data.items.map((item) => (
-                      <tr key={item.id}>
-                        <th scope="row" title={item.id}>
-                          {item.sessionId ? (
-                            <Link
-                              to="/atendimentos"
-                              search={{ id: item.sessionId }}
-                            >
-                              {item.id.slice(0, 8)}
-                            </Link>
-                          ) : (
+                      <Fragment key={item.id}>
+                        <tr>
+                          <th scope="row" title={item.id}>
                             <code>{item.id.slice(0, 8)}</code>
-                          )}
-                        </th>
-                        <td>
-                          {item.phone ? "•••• " + item.phone : "Oculto"}
-                          {item.userId && <small>GLPI #{item.userId}</small>}
-                        </td>
-                        <td>
-                          {purposeLabels[item.purpose]}
-                          <small>
-                            {typeLabels[item.kind] ?? "Tipo desconhecido"}
-                          </small>
-                        </td>
-                        <td>
-                          <Status state={item.state} />
-                        </td>
-                        <td>
-                          {shortDate.format(new Date(item.createdAt))}
-                          <small>
-                            {shortDate.format(new Date(item.updatedAt))}
-                          </small>
-                        </td>
-                        <td>{item.attempts}</td>
-                        <td>{item.errorCode ?? "—"}</td>
-                        <td>{item.ticketId ? "#" + item.ticketId : "—"}</td>
-                      </tr>
+                            <Button
+                              className="mns-message-toggle"
+                              aria-expanded={id === item.id}
+                              onClick={() =>
+                                void navigate({
+                                  search: {
+                                    ...search,
+                                    id: id === item.id ? undefined : item.id,
+                                  },
+                                })
+                              }
+                            >
+                              {id === item.id
+                                ? "Ocultar conteúdo"
+                                : "Ver conteúdo"}
+                            </Button>
+                            {item.sessionId && (
+                              <small>
+                                <Link
+                                  to="/atendimentos"
+                                  search={{ id: item.sessionId }}
+                                >
+                                  Ver atendimento
+                                </Link>
+                              </small>
+                            )}
+                          </th>
+                          <td>
+                            {item.phoneNumber
+                              ? whatsAppNumber(item.phoneNumber)
+                              : item.phone
+                                ? "WhatsApp final " + item.phone
+                                : "WhatsApp indisponível"}
+                            {item.userId && <small>GLPI #{item.userId}</small>}
+                            {item.email && (
+                              <small className="mns-contact-email">
+                                {item.email}
+                              </small>
+                            )}
+                          </td>
+                          <td>
+                            {purposeLabels[item.purpose]}
+                            <small>
+                              {typeLabels[item.kind] ?? "Tipo desconhecido"}
+                            </small>
+                          </td>
+                          <td>
+                            <Status state={item.state} />
+                          </td>
+                          <td>
+                            {shortDate.format(new Date(item.createdAt))}
+                            <small>
+                              {shortDate.format(new Date(item.updatedAt))}
+                            </small>
+                          </td>
+                          <td>{item.attempts}</td>
+                          <td>{item.errorCode ?? "—"}</td>
+                          <td>{item.ticketId ? "#" + item.ticketId : "—"}</td>
+                        </tr>
+                        {id === item.id && (
+                          <tr>
+                            <td colSpan={8}>
+                              <div className="mns-message-preview">
+                                <h3>Conteúdo registrado para envio</h3>
+                                <QueryState
+                                  pending={content.isPending}
+                                  error={content.error}
+                                  reload={() => void content.refetch()}
+                                />
+                                {content.data && (
+                                  <>
+                                    <p className="mns-user-text">
+                                      {content.data.body ??
+                                        "Conteúdo indisponível ou protegido."}
+                                    </p>
+                                    {!!content.data.buttons.length && (
+                                      <ul aria-label="Opções da mensagem">
+                                        {content.data.buttons.map(
+                                          (title, index) => (
+                                            <li key={index}>{title}</li>
+                                          ),
+                                        )}
+                                      </ul>
+                                    )}
+                                    {item.purpose === "closure" && (
+                                      <small className="mns-muted">
+                                        Avisos enviados por um modelo da Meta
+                                        podem ter outra formatação.
+                                      </small>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>

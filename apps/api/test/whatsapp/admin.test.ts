@@ -97,12 +97,20 @@ it("protects the console, persists and expires sessions, and classifies delivere
           })
         ).statusCode,
       ).toBe(403);
+      const initialSettings = await app.inject({
+        url: "/admin/settings",
+        headers,
+      });
+      expect(initialSettings.json()).toMatchObject({
+        publicReplyTemplateEnabled: false,
+      });
       const settings = {
         supportContact: "suporte@example.test",
         currency: "BRL",
         budget: "100.00",
         intakeEnabled: false,
         guidanceEnabled: false,
+        publicReplyTemplateEnabled: true,
         revision: 0,
       };
       expect(
@@ -114,7 +122,11 @@ it("protects the console, persists and expires sessions, and classifies delivere
             payload: settings,
           })
         ).json(),
-      ).toMatchObject({ revision: 1, intakeEnabled: false });
+      ).toMatchObject({
+        revision: 1,
+        intakeEnabled: false,
+        publicReplyTemplateEnabled: true,
+      });
       expect(
         (
           await app.inject({
@@ -359,6 +371,177 @@ it("protects the console, persists and expires sessions, and classifies delivere
           })
         ).statusCode,
       ).toBe(429);
+    } finally {
+      await app.close();
+      await Promise.all([store.$disconnect(), owner.$disconnect()]);
+    }
+  });
+}, 60000);
+
+it("reads retained outbound content and contacts under the administrator and phone scope", async () => {
+  await withMigratedDatabase(async (url, adminUrl) => {
+    const store = createDatabase(url);
+    const owner = createDatabase(adminUrl);
+    const app = createApp(logger).app;
+    const sessionId = randomUUID();
+    const reply = randomUUID();
+    const notice = randomUUID();
+    const other = randomUUID();
+    const menu = randomUUID();
+    const expired = randomUUID();
+    const phoneNumber = "5511990000100";
+    const email = "employee@example.test";
+    const readUserEmails = vi.fn(() => Promise.resolve(new Map([[37, email]])));
+    registerAdmin(app, store, createAdminSession(store, adminConfig), {
+      phone,
+      evidence: createOperationalEvidence(),
+      readUserEmails,
+    });
+    try {
+      const now = new Date();
+      const old = new Date(+now - 5 * 86400000);
+      const consentId = randomUUID();
+      await owner.whatsAppSupportSession.create({
+        data: {
+          id: sessionId,
+          businessPhoneId: phone,
+          scopeKey: "synthetic-contact",
+          glpiUserId: 37,
+          phoneLastFour: "0100",
+          startedAt: now,
+          lastAt: now,
+          phase: "menu",
+        },
+      });
+      await owner.whatsAppInboundMessage.create({
+        data: {
+          messageId: "fixture-masked-contact",
+          businessPhoneId: phone,
+          senderPhone: phoneNumber,
+          supportSessionId: sessionId,
+          supportStep: "menu",
+          occurredAt: now,
+          conversationProcessedAt: now,
+          content: { type: "text", body: "Oi" },
+        },
+      });
+      const row = { businessPhoneId: phone, state: "PENDING" as const };
+      const recipient = { kind: "phone", value: phoneNumber };
+      const outbound = {
+        ...row,
+        createdAt: old,
+        expiresAt: new Date(+old + 86400000),
+      };
+      const followup = {
+        recipient,
+        requiredGlpiUserId: 37,
+        content: {
+          type: "text",
+          body: "A troca de senha foi concluída.\nSenha: valor-restrito",
+        },
+        closure: { consentId, ticketId: 801, event: "followup" },
+      };
+      await owner.whatsAppOutboundMessage.createMany({
+        data: [
+          { ...outbound, id: reply, payload: followup },
+          {
+            ...outbound,
+            id: notice,
+            payload: {
+              recipient,
+              requiredGlpiUserId: 37,
+              content: { type: "text", body: "Chamado #801 concluído." },
+              closure: { consentId, ticketId: 801 },
+            },
+          },
+          {
+            ...outbound,
+            id: menu,
+            supportSessionId: sessionId,
+            payload: {
+              recipient: { kind: "business_id", value: "synthetic-sender" },
+              content: {
+                type: "buttons",
+                body: "Como posso ajudar?",
+                buttons: [{ id: "opaque-option", title: "Abrir chamado" }],
+              },
+            },
+          },
+          {
+            ...outbound,
+            id: other,
+            businessPhoneId: "99999",
+            payload: followup,
+          },
+          {
+            ...outbound,
+            id: expired,
+            expiresAt: new Date(+now - 91 * 86400000),
+            payload: followup,
+          },
+        ],
+      });
+      const detail = "/admin/messages/";
+      expect((await app.inject(detail + reply)).statusCode).toBe(401);
+      const login = await app.inject({
+        method: "POST",
+        url: "/admin/session",
+        headers: { origin: adminConfig.origin },
+        payload: { username, password },
+      });
+      const cookie = String(login.headers["set-cookie"]).split(";")[0];
+      const headers = { cookie, origin: adminConfig.origin };
+      const get = (url: string) => app.inject({ url, headers });
+      expect((await get(detail + other)).statusCode).toBe(404);
+      expect((await get(detail + expired)).json()).toMatchObject({
+        body: null,
+        buttons: [],
+      });
+      const publicReply = await get(detail + reply);
+      expect(publicReply.headers["cache-control"]).toBe("no-store");
+      expect(publicReply.json()).toEqual({
+        body: "A troca de senha foi concluída.\nSenha [credencial oculta]",
+        buttons: [],
+      });
+      expect((await get(detail + notice)).json()).toMatchObject({
+        body: "Chamado #801 concluído.",
+      });
+      expect((await get(detail + menu)).json()).toEqual({
+        body: "Como posso ajudar?",
+        buttons: ["Abrir chamado"],
+      });
+      const day = localDay(old);
+      const list = await get("/admin/messages?from=" + day + "&to=" + day);
+      expect(list.statusCode, list.body).toBe(200);
+      const result = list.json<{ items: { id: string }[] }>();
+      expect(result.items.find(({ id }) => id === reply)).toMatchObject({
+        sessionId: null,
+        purpose: "followup",
+        phoneNumber,
+        userId: 37,
+        email,
+      });
+      expect(result.items.find(({ id }) => id === menu)).toMatchObject({
+        phoneNumber,
+        email,
+      });
+      const contact = { id: sessionId, userId: 37, phoneNumber, email };
+      const sessions = await get("/admin/support-sessions");
+      expect(sessions.statusCode, sessions.body).toBe(200);
+      expect(sessions.json()).toMatchObject({ items: [contact] });
+      const support = "/admin/support-sessions/" + sessionId;
+      expect((await get(support)).json()).toMatchObject({ session: contact });
+      expect(readUserEmails).toHaveBeenCalledTimes(3);
+      expect(readUserEmails).toHaveBeenCalledWith([37]);
+      const exported = await app.inject({
+        method: "POST",
+        url: support + "/export",
+        headers,
+      });
+      expect(exported.statusCode).toBe(200);
+      expect(exported.body).not.toContain(email);
+      expect(exported.body).not.toContain(phoneNumber);
+      expect(readUserEmails).toHaveBeenCalledTimes(3);
     } finally {
       await app.close();
       await Promise.all([store.$disconnect(), owner.$disconnect()]);

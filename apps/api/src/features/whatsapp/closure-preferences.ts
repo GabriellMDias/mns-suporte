@@ -93,6 +93,16 @@ export async function directoryClosureOptedOut(
   return preference?.optedOut ?? false;
 }
 
+export async function isPublicReplyTemplateEnabled(
+  store: Pick<Database, "whatsAppOperationalSettings">,
+): Promise<boolean> {
+  const settings = await store.whatsAppOperationalSettings.findUnique({
+    where: { id: 1 },
+    select: { publicReplyTemplateEnabled: true },
+  });
+  return settings?.publicReplyTemplateEnabled ?? false;
+}
+
 export function directoryClosureNoticeId(
   businessPhoneId: string,
   ticketId: number,

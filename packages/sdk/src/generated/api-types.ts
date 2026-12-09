@@ -228,6 +228,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/messages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read the retained outbound content prepared for a specific WhatsApp operation. */
+        get: operations["adminMessageContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/submissions": {
         parameters: {
             query?: never;
@@ -1642,6 +1659,8 @@ export interface operations {
                             id: string;
                             userId: number | null;
                             phone: string | null;
+                            phoneNumber: string | null;
+                            email: string | null;
                             /** Format: date-time */
                             startedAt: string;
                             /** Format: date-time */
@@ -1819,6 +1838,8 @@ export interface operations {
                             id: string;
                             userId: number | null;
                             phone: string | null;
+                            phoneNumber: string | null;
+                            email: string | null;
                             /** Format: date-time */
                             startedAt: string;
                             /** Format: date-time */
@@ -2403,6 +2424,8 @@ export interface operations {
                             id: string;
                             userId: number | null;
                             phone: string | null;
+                            phoneNumber: string | null;
+                            email: string | null;
                             kind: string;
                             purpose: "closure" | "followup" | "reply";
                             state: "PENDING" | "SENDING" | "ACCEPTED" | "SENT" | "DELIVERED" | "READ" | "FAILED" | "UNCERTAIN" | "EXPIRED";
@@ -2416,6 +2439,169 @@ export interface operations {
                             sessionId: string | null;
                         }[];
                         next: boolean;
+                    };
+                };
+            };
+            /** @description Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                            requestId: string;
+                            traceId?: string;
+                            errorId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                            requestId: string;
+                            traceId?: string;
+                            errorId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                            requestId: string;
+                            traceId?: string;
+                            errorId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                            requestId: string;
+                            traceId?: string;
+                            errorId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                            requestId: string;
+                            traceId?: string;
+                            errorId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Response */
+            429: {
+                headers: {
+                    /** @description Seconds until a bounded retry is allowed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                            requestId: string;
+                            traceId?: string;
+                            errorId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Response */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                            requestId: string;
+                            traceId?: string;
+                            errorId?: string;
+                        };
+                    };
+                };
+            };
+            /** @description Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                            requestId: string;
+                            traceId?: string;
+                            errorId?: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    adminMessageContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        body: string | null;
+                        buttons: string[];
                     };
                 };
             };
@@ -3320,6 +3506,7 @@ export interface operations {
                         intakeEnabled: boolean;
                         guidanceEnabled: boolean;
                         revision: number;
+                        publicReplyTemplateEnabled: boolean;
                         environmentContact: string | null;
                         rates: {
                             currency: "BRL" | "USD";
@@ -3486,6 +3673,7 @@ export interface operations {
                     intakeEnabled: boolean;
                     guidanceEnabled: boolean;
                     revision: number;
+                    publicReplyTemplateEnabled?: boolean;
                 };
             };
         };
@@ -3503,6 +3691,7 @@ export interface operations {
                         intakeEnabled: boolean;
                         guidanceEnabled: boolean;
                         revision: number;
+                        publicReplyTemplateEnabled: boolean;
                         environmentContact: string | null;
                         rates: {
                             currency: "BRL" | "USD";
@@ -3684,6 +3873,7 @@ export interface operations {
                         intakeEnabled: boolean;
                         guidanceEnabled: boolean;
                         revision: number;
+                        publicReplyTemplateEnabled: boolean;
                         environmentContact: string | null;
                         rates: {
                             currency: "BRL" | "USD";

@@ -37,6 +37,7 @@ model WhatsAppOperationalSettings {
   currency        String   @default("BRL")
   intakeEnabled   Boolean  @default(true) @map("intake_enabled")
   guidanceEnabled Boolean @default(true) @map("guidance_enabled")
+  publicReplyTemplateEnabled Boolean @default(false) @map("public_reply_template_enabled")
   revision        Int      @default(0)
 
   @@map("whatsapp_operational_settings")

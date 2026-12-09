@@ -21,6 +21,26 @@ function paged<T>(items: T[]) {
   return { items: items.slice(0, pageSize), next: items.length > pageSize };
 }
 
+export type ReadUserEmails = ReturnType<
+  typeof createGlpiClient
+>["readUserEmails"];
+
+async function identifyCollaborators<T extends { userId: number | null }>(
+  items: T[],
+  readUserEmails?: ReadUserEmails,
+) {
+  const ids = [
+    ...new Set(
+      items.flatMap(({ userId }) => (userId === null ? [] : [userId])),
+    ),
+  ];
+  const emails = ids.length ? await readUserEmails?.(ids) : undefined;
+  return items.map((item) => ({
+    ...item,
+    email: item.userId === null ? null : (emails?.get(item.userId) ?? null),
+  }));
+}
+
 function asId(value: bigint | null) {
   return value !== null && Number.isSafeInteger(Number(value)) && value > 0n
     ? Number(value)
@@ -50,6 +70,7 @@ type SupportRow = {
   scope_key: string;
   glpi_user_id: bigint | null;
   phone_last_four: string | null;
+  phone_number: string | null;
   started_at: Date;
   last_at: Date;
   phase: string;
@@ -63,6 +84,14 @@ const latestTicket = Prisma.sql`
       ORDER BY opened_at DESC NULLS LAST,draft_id DESC LIMIT 1
     ) t ON true
 `;
+const latestPhone = Prisma.sql`
+    LEFT JOIN LATERAL (
+      SELECT sender_phone FROM whatsapp_inbound_messages
+      WHERE support_session_id=s.id AND business_phone_id=s.business_phone_id
+        AND sender_phone ~ '^[1-9][0-9]{5,14}$'
+      ORDER BY received_at DESC,message_id DESC LIMIT 1
+    ) contact ON true
+`;
 const problem = Prisma.sql`(
   EXISTS(SELECT FROM whatsapp_ticket_submissions WHERE support_session_id=s.id
     AND (state IN ('FAILED','UNCERTAIN') OR uncertain_attachments>0 OR
@@ -75,6 +104,7 @@ function asSupport(row: SupportRow, now: Date) {
     id: row.id,
     userId: asId(row.glpi_user_id),
     phone: row.phone_last_four,
+    phoneNumber: row.phone_number,
     startedAt: row.started_at.toISOString(),
     lastAt: row.last_at.toISOString(),
     active: +now - +row.last_at < supportIdleMs,
@@ -95,11 +125,13 @@ export async function supportSessions(
     page?: number;
   },
   now: Date,
+  readUserEmails?: ReadUserEmails,
 ) {
   const activeSince = new Date(+now - supportIdleMs);
   const direction = query.order === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
   const rows = await store.$queryRaw<SupportRow[]>`
-    SELECT s.*, t.ticket_id, ${problem} AS has_issue FROM whatsapp_support_sessions s ${latestTicket}
+    SELECT s.*, t.ticket_id, contact.sender_phone AS phone_number, ${problem} AS has_issue
+    FROM whatsapp_support_sessions s ${latestTicket} ${latestPhone}
     WHERE s.business_phone_id=${phone}
       ${query.userId === undefined ? Prisma.empty : Prisma.sql`AND s.glpi_user_id=${query.userId}`}
       ${query.phone === undefined ? Prisma.empty : Prisma.sql`AND s.phone_last_four=${query.phone}`}
@@ -114,18 +146,28 @@ export async function supportSessions(
       }
     ORDER BY s.last_at ${direction},s.id ${direction} LIMIT ${pageSize + 1} OFFSET ${offset(query.page)}
   `;
-  return paged(rows.map((row) => asSupport(row, now)));
+  const result = paged(rows.map((row) => asSupport(row, now)));
+  return {
+    ...result,
+    items: await identifyCollaborators(result.items, readUserEmails),
+  };
 }
 
-function safeBody(value: unknown) {
+function safeBody(value: unknown, preserveCredentialMentions = false) {
   if (typeof value !== "string") return null;
   if (
+    !preserveCredentialMentions &&
     /\b(?:senha|password|token|secret|segredo|authorization|bearer|credencial)\b/iu.test(
       value,
     )
   )
     return null;
   return value
+    .replace(
+      /\b(senha|password|token|secret|segredo|authorization|credencial)(?:\s*[:=]\s*|\s+(?:é|is)\s+)[^\r\n]+/giu,
+      "$1 [credencial oculta]",
+    )
+    .replace(/\bbearer\s+\S+/giu, "[credencial oculta]")
     .replace(
       /\b(?:eyJ[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){1,2}|[A-Fa-f0-9]{24,}|(?:sk|EA)[A-Za-z0-9_-]{20,})\b/g,
       "[credencial oculta]",
@@ -168,7 +210,8 @@ async function supportRecords(
   ticketPage?: string,
 ) {
   const [row] = await store.$queryRaw<SupportRow[]>`
-    SELECT s.*,t.ticket_id,${problem} AS has_issue FROM whatsapp_support_sessions s ${latestTicket}
+    SELECT s.*,t.ticket_id,contact.sender_phone AS phone_number,${problem} AS has_issue
+    FROM whatsapp_support_sessions s ${latestTicket} ${latestPhone}
     WHERE s.id=${id}::uuid AND s.business_phone_id=${phone}
   `;
   if (!row) return null;
@@ -263,6 +306,7 @@ export async function supportDetail(
   page: number | undefined,
   now: Date,
   ticketPage?: string,
+  readUserEmails?: ReadUserEmails,
 ) {
   const result = await supportRecords(
     store,
@@ -276,7 +320,12 @@ export async function supportDetail(
     },
     ticketPage,
   );
-  return result && { ...result, messages: paged(result.messages) };
+  if (!result) return null;
+  const [session] = await identifyCollaborators(
+    [result.session],
+    readUserEmails,
+  );
+  return { ...result, session, messages: paged(result.messages) };
 }
 
 export async function supportExport(
@@ -355,6 +404,7 @@ export async function messages(
     noticeIssue?: boolean;
   },
   period: ReportPeriod,
+  readUserEmails?: ReadUserEmails,
 ) {
   type Row = {
     id: string;
@@ -366,12 +416,16 @@ export async function messages(
     provider_error_code: number | null;
     support_session_id: string | null;
     user_id: bigint | null;
+    phone_number: string | null;
     ticket_id: bigint | null;
   };
   const rows = await store.$queryRaw<Row[]>`
     SELECT m.id,m.payload,m.state,m.created_at,greatest(m.created_at,m.attempt_started_at,m.delivery_status_at) AS updated_at,
-      m.attempts,m.provider_error_code,m.support_session_id,s.glpi_user_id AS user_id,m.ticket_id
-    FROM whatsapp_outbound_messages m LEFT JOIN whatsapp_support_sessions s ON s.id=m.support_session_id
+      m.attempts,m.provider_error_code,m.support_session_id,s.glpi_user_id AS user_id,
+      contact.sender_phone AS phone_number,m.ticket_id
+    FROM whatsapp_outbound_messages m LEFT JOIN whatsapp_support_sessions s
+      ON s.id=m.support_session_id AND s.business_phone_id=m.business_phone_id
+    ${latestPhone}
     WHERE m.business_phone_id=${phone} AND m.created_at>=${period.start} AND m.created_at<${period.end}
       ${query.state ? Prisma.sql`AND m.state=${query.state}::"WhatsAppOutboundState"` : Prisma.empty}
       ${
@@ -388,7 +442,7 @@ export async function messages(
       ${query.ticketId ? Prisma.sql`AND (m.ticket_id=${query.ticketId} OR m.payload#>>'{closure,ticketId}'=${String(query.ticketId)})` : Prisma.empty}
     ORDER BY m.created_at DESC,m.id DESC LIMIT ${pageSize + 1} OFFSET ${offset(query.page)}
   `;
-  return paged(
+  const result = paged(
     rows.map((row) => {
       const payload = isOutboundPayload(row.payload) ? row.payload : undefined;
       return {
@@ -398,7 +452,13 @@ export async function messages(
           payload?.recipient.kind === "phone"
             ? payload.recipient.value.slice(-4)
             : null,
-        kind: payload?.content.type ?? "unknown",
+        phoneNumber:
+          payload?.recipient.kind === "phone"
+            ? payload.recipient.value
+            : row.phone_number,
+        kind: payload?.closure?.followupNotice
+          ? "template"
+          : (payload?.content.type ?? "unknown"),
         purpose:
           payload?.closure?.event === "followup"
             ? ("followup" as const)
@@ -415,6 +475,35 @@ export async function messages(
       };
     }),
   );
+  return {
+    ...result,
+    items: await identifyCollaborators(result.items, readUserEmails),
+  };
+}
+
+export async function messageContent(
+  store: Database,
+  phone: string,
+  id: string,
+  now: Date,
+) {
+  const row = await store.whatsAppOutboundMessage.findFirst({
+    where: { id, businessPhoneId: phone },
+    select: { payload: true, expiresAt: true },
+  });
+  if (!row) return null;
+  const retained = row.expiresAt >= new Date(+now - 90 * 86400000);
+  const content =
+    retained && isOutboundPayload(row.payload)
+      ? row.payload.content
+      : undefined;
+  return {
+    body: safeBody(content?.body, true),
+    buttons:
+      content?.type === "buttons"
+        ? content.buttons.flatMap(({ title }) => safeBody(title) ?? [])
+        : [],
+  };
 }
 
 export async function submissions(
@@ -566,6 +655,7 @@ export async function readSettings(
     currency: row?.currency === "USD" ? ("USD" as const) : ("BRL" as const),
     intakeEnabled: row?.intakeEnabled ?? true,
     guidanceEnabled: row?.guidanceEnabled ?? true,
+    publicReplyTemplateEnabled: row?.publicReplyTemplateEnabled ?? false,
     revision: row?.revision ?? 0,
     rates: rates.flatMap<{
       currency: "BRL" | "USD";
@@ -594,6 +684,7 @@ type SettingsInput = {
   currency: string;
   intakeEnabled: boolean;
   guidanceEnabled: boolean;
+  publicReplyTemplateEnabled?: boolean;
   revision: number;
 };
 

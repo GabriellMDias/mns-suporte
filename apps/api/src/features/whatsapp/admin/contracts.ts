@@ -69,10 +69,15 @@ const bill = {
   unpriced: count,
   total: nullable(text),
 };
-const session = Type.Object({
-  id: deliveryIdSchema,
+const contact = {
   userId: nullable(id),
   phone: nullable(text),
+  phoneNumber: nullable(Type.String({ pattern: "^[1-9][0-9]{5,14}$" })),
+  email: nullable(text),
+};
+const session = Type.Object({
+  id: deliveryIdSchema,
+  ...contact,
   startedAt: instant,
   lastAt: instant,
   phase: text,
@@ -114,8 +119,7 @@ const supportDraft = nullable(
 );
 const message = Type.Object({
   id: deliveryIdSchema,
-  userId: nullable(id),
-  phone: nullable(text),
+  ...contact,
   kind: text,
   purpose,
   state: outboundState,
@@ -159,6 +163,7 @@ const rateFields = {
 };
 const settings = Type.Object({
   ...settingsFields,
+  publicReplyTemplateEnabled: Type.Boolean(),
   environmentContact: nullable(text),
   rates: Type.Array(Type.Object(rateFields)),
 });
@@ -324,7 +329,12 @@ export const admin = {
         200: Type.Object({
           version: Type.Literal(1),
           exportedAt: instant,
-          session: Type.Omit(session, ["userId", "phone"]),
+          session: Type.Omit(session, [
+            "userId",
+            "phone",
+            "phoneNumber",
+            "email",
+          ]),
           messages: Type.Array(Type.Omit(supportMessage, ["downloadable"])),
           draft: supportDraft,
           submissions: Type.Array(
@@ -368,6 +378,18 @@ export const admin = {
         noticeIssue: Type.Optional(Type.Boolean()),
       }),
       response: { 200: paged(message) },
+    },
+  ),
+  messageContent: operation(
+    "GET",
+    "messages/:id",
+    "adminMessageContent",
+    "Read the retained outbound content prepared for a specific WhatsApp operation.",
+    {
+      params: Type.Object({ id: deliveryIdSchema }),
+      response: {
+        200: Type.Object({ body: nullable(text), buttons: Type.Array(text) }),
+      },
     },
   ),
   submissions: operation(
@@ -443,7 +465,13 @@ export const admin = {
     "settings",
     "adminUpdateSettings",
     "Update runtime settings using a revision check.",
-    { body: Type.Object(settingsFields), response: { 200: settings } },
+    {
+      body: Type.Object({
+        ...settingsFields,
+        publicReplyTemplateEnabled: Type.Optional(Type.Boolean()),
+      }),
+      response: { 200: settings },
+    },
   ),
   rate: operation(
     "POST",

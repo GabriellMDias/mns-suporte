@@ -8,7 +8,10 @@ import {
 } from "../../src/features/whatsapp/closure-preferences.js";
 import { createClosureWorker } from "../../src/features/whatsapp/closure-worker.js";
 import { createDirectoryClosureWorker } from "../../src/features/whatsapp/directory-closure-worker.js";
-import type { SendReply } from "../../src/features/whatsapp/graph-client.js";
+import {
+  createWhatsAppGraphSender,
+  type SendReply,
+} from "../../src/features/whatsapp/graph-client.js";
 import { isOutboundPayload } from "../../src/features/whatsapp/outbound-contract.js";
 import { scopeOf } from "../../src/features/whatsapp/identity-code.js";
 import {
@@ -368,6 +371,138 @@ it("queues a public reply, status change and full solution once", async () => {
     ).toMatchObject({
       noticeCursor: { status: 6, followupId: 9 },
     });
+  });
+}, 120_000);
+
+it("notifies once by template and sends the full public reply after the employee responds", async () => {
+  await withClosureFixture(async (db, clock, advance, grantId) => {
+    const draftId = randomUUID();
+    await db.whatsAppTicketSubmission.create({
+      data: {
+        draftId,
+        businessPhoneId,
+        scopeKey,
+        requesterId,
+        ticketId,
+        closureConsentId: grantId,
+        state: "COMPLETED",
+        closureCheckAt: clock(),
+        replyExpiresAt: clock(),
+        noticeCursor: { status: 2, followupId: 0 },
+        mediaIds: [],
+        attachmentCount: 0,
+        availableAt: clock(),
+        updatedAt: clock(),
+      },
+    });
+    const followups: { id: number; text?: string }[] = [
+      { id: 8, text: "A atualização está disponível." },
+      { id: 9 },
+    ];
+    const worker = createClosureWorker(
+      db,
+      {
+        businessPhoneId,
+        templateConfigured: false,
+        readUserFirstName: () => Promise.resolve("Ana"),
+      },
+      () =>
+        Promise.resolve({
+          kind: "ready",
+          tickets: [{ id: ticketId, status: 2, title: "Relatório\nMensal" }],
+        }),
+      clock,
+      () => Promise.resolve({ followups }),
+    );
+    const queue = db.whatsAppOutboundMessage;
+    const fetchMessage = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({ messages: [{ id: "wamid.reply-template" }] }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ messages: [{ id: "wamid.reply-text" }] }),
+      );
+    const sender = createWhatsAppGraphSender(
+      businessPhoneId,
+      { accessToken: "synthetic-token-value", graphVersion: "v27.0" },
+      fetchMessage,
+    );
+    const dispatch = () =>
+      dispatchNextWhatsAppReply(db, businessPhoneId, sender, signal, clock);
+
+    await worker(signal);
+    expect(await queue.count()).toBe(0);
+    await db.whatsAppOperationalSettings.create({
+      data: { id: 1, publicReplyTemplateEnabled: true },
+    });
+    advance(15 * 60_000);
+    await Promise.all([worker(signal), worker(signal)]);
+    const notice = await queue.findFirstOrThrow();
+    expect(await queue.count()).toBe(1);
+    expect(notice.payload).toMatchObject({
+      closure: {
+        event: "followup",
+        followupNotice: { greeting: "Ana!", title: "Relatório Mensal" },
+      },
+    });
+    expect(JSON.stringify(notice.payload)).not.toContain(followups[0].text);
+    await dispatch();
+    expect((await queue.findUnique({ where: { id: notice.id } }))?.state).toBe(
+      "ACCEPTED",
+    );
+    expect(fetchMessage.mock.calls[0][1]?.body).toEqual(
+      expect.stringContaining("mns_chamado_nova_resposta_v1"),
+    );
+
+    advance(closurePollIntervalMs);
+    await worker(signal);
+    expect(await queue.count()).toBe(1);
+    await db.whatsAppInboundMessage.create({
+      data: {
+        messageId: "wamid.employee-reply",
+        businessPhoneId,
+        senderBusinessId: recipient.value,
+        occurredAt: clock(),
+        receivedAt: clock(),
+        content: { type: "text", body: "Pode enviar?" },
+      },
+    });
+    advance(closurePollIntervalMs);
+    await worker(signal);
+    expect(await queue.count()).toBe(2);
+    await dispatch();
+    expect(fetchMessage.mock.calls[1][1]?.body).toEqual(
+      expect.stringContaining(followups[0].text!),
+    );
+    advance(closurePollIntervalMs);
+    await worker(signal);
+    expect(await queue.count()).toBe(2);
+
+    followups.push({ id: 10, text: "Uma nova resposta." });
+    advance(25 * 60 * 60_000);
+    await worker(signal);
+    expect(await queue.count({ where: { state: "PENDING" } })).toBe(1);
+    await db.whatsAppOperationalSettings.update({
+      where: { id: 1 },
+      data: { publicReplyTemplateEnabled: false },
+    });
+    await dispatch();
+    expect(await queue.count({ where: { state: "EXPIRED" } })).toBe(1);
+    await db.whatsAppOperationalSettings.update({
+      where: { id: 1 },
+      data: { publicReplyTemplateEnabled: true },
+    });
+    followups.push({ id: 11, text: "Outra resposta pública." });
+    advance(closurePollIntervalMs);
+    await worker(signal);
+    expect(await queue.count({ where: { state: "PENDING" } })).toBe(1);
+    await db.whatsAppDirectoryNoticePreference.create({
+      data: { glpiUserId: requesterId, optedOut: true },
+    });
+    await dispatch();
+    expect(await queue.count({ where: { state: "EXPIRED" } })).toBe(2);
+    expect(fetchMessage).toHaveBeenCalledTimes(2);
   });
 }, 120_000);
 

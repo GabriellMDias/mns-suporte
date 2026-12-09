@@ -232,7 +232,7 @@
       "Nullable": "yes",
       "Default": "—",
       "Classification": "INTERNAL",
-      "Meaning": "Last notified GLPI status, processed follow-up ID and observed closure time for the ticket activity watch.",
+      "Meaning": "Last notified GLPI status, separate full-reply and template-notice follow-up positions, and observed closure time for the ticket activity watch.",
       "Null meaning": "The legacy closure watch has no activity baseline yet.",
       "Unit": "—"
     },
