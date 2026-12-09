@@ -95,6 +95,29 @@ inactivity. Admin audit events retain IDs, action and time for 180 days. Cookie
 digests expire after eight hours. The hourly bounded maintenance job prunes
 expired digests, inactive support sessions and old audit events.
 
+## Attachment recovery and support exports
+
+In **Atendimentos**, select the relevant session. Use **Baixar anexo** on an
+incoming document, image or audio message to fetch the original bytes from
+WhatsApp. This works even if the file was never sent to GLPI, provided the
+message reference is still within two days of processing and Meta still serves
+the file. The panel supports WhatsApp documents up to 100 MB, common WhatsApp
+audio up to 16 MB, and JPEG or PNG images. If needed, attach the downloaded file
+manually to the intended ticket in GLPI.
+
+The bot keeps supported media sent during an open draft, including while it
+waits for the title or description. Automatic GLPI submission accepts the
+existing formats and limits: up to five photos, audio files or PDFs of up to
+10 MB each. Confirmation still starts GLPI submission.
+
+Use **Exportar JSON** to download a versioned, chronological copy of the
+retained conversation, draft and ticket submission outcomes. The export
+excludes verification inputs, contact identifiers from the structured session
+fields, and attachment files and references. Free text uses the same redaction
+as the console. If the session exceeds 1,000 messages or 100 submissions, the
+export keeps the most recent records and marks the corresponding list as
+truncated. Review the file before sharing it as support evidence.
+
 ## Operating settings and recovery
 
 A contact override takes effect on the next eligible routing or ticket

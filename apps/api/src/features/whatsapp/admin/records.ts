@@ -135,12 +135,36 @@ function safeBody(value: unknown) {
     .replace(/https?:\/\/[^\s<]+/gi, "[link oculto]");
 }
 
-export async function supportDetail(
+const retainedSince = (now: Date) => new Date(+now - 2 * 86400000);
+const attachmentReference = Prisma.sql`content->>'type' IN ('image','audio','document')
+  AND content->>'mediaId' ~ '^[0-9]{1,32}$'`;
+
+export async function supportAttachment(
+  store: Database,
+  phone: string,
+  sessionId: string,
+  messageId: string,
+  now: Date,
+) {
+  const [row] = await store.$queryRaw<Array<{ media_id: string }>>`
+    SELECT content->>'mediaId' AS media_id FROM whatsapp_inbound_messages
+    WHERE support_session_id=${sessionId}::uuid AND business_phone_id=${phone}
+      AND md5(message_id)=${messageId} AND ${attachmentReference}
+      AND conversation_processed_at > ${retainedSince(now)}
+      AND EXISTS (
+        SELECT FROM whatsapp_support_sessions s
+        WHERE s.id=${sessionId}::uuid AND s.business_phone_id=${phone}
+      )
+  `;
+  return row?.media_id;
+}
+
+async function supportRecords(
   store: Database,
   phone: string,
   id: string,
-  page: number | undefined,
   now: Date,
+  limits: { messageOffset: number; messages: number; submissions: number },
   ticketPage?: string,
 ) {
   const [row] = await store.$queryRaw<SupportRow[]>`
@@ -148,7 +172,7 @@ export async function supportDetail(
     WHERE s.id=${id}::uuid AND s.business_phone_id=${phone}
   `;
   if (!row) return null;
-  const oldestBody = new Date(+now - 2 * 86400000);
+  const oldestBody = retainedSince(now);
   const [records, submissionRows, latest] = await Promise.all([
     store.$queryRaw<
       Array<{
@@ -159,24 +183,29 @@ export async function supportDetail(
         body: string | null;
         state: WhatsAppOutboundState | null;
         step: string | null;
+        downloadable: boolean;
+        ticket_id: bigint | null;
       }>
     >`
       SELECT * FROM (
         SELECT md5(message_id) AS id,received_at AS at,'inbound' AS direction,content->>'type' AS type,
           CASE WHEN conversation_processed_at > ${oldestBody} AND content->>'type'='text'
             AND support_step NOT IN ('email','code') THEN content->>'body' END AS body,
-          NULL::text AS state,support_step AS step
-        FROM whatsapp_inbound_messages WHERE support_session_id=${id}::uuid
+          NULL::text AS state,support_step AS step,
+          coalesce(conversation_processed_at > ${oldestBody} AND (${attachmentReference}),false) AS downloadable,
+          NULL::bigint AS ticket_id
+        FROM whatsapp_inbound_messages WHERE support_session_id=${id}::uuid AND business_phone_id=${phone}
         UNION ALL
         SELECT id::text,created_at,'outbound',payload#>>'{content,type}',
-          CASE WHEN created_at > ${oldestBody} THEN payload#>>'{content,body}' END,state::text,NULL::text
-        FROM whatsapp_outbound_messages WHERE support_session_id=${id}::uuid
-      ) m ORDER BY at DESC,id DESC LIMIT ${pageSize + 1} OFFSET ${offset(page)}
+          CASE WHEN created_at > ${oldestBody} THEN payload#>>'{content,body}' END,state::text,NULL::text,
+          false,ticket_id
+        FROM whatsapp_outbound_messages WHERE support_session_id=${id}::uuid AND business_phone_id=${phone}
+      ) m ORDER BY at DESC,id DESC LIMIT ${limits.messages} OFFSET ${limits.messageOffset}
     `,
     store.whatsAppTicketSubmission.findMany({
       where: { supportSessionId: id },
       orderBy: [{ updatedAt: "desc" }, { draftId: "desc" }],
-      take: 25,
+      take: limits.submissions,
     }),
     store.whatsAppSupportSession.findFirst({
       where: { scopeKey: row.scope_key },
@@ -206,14 +235,13 @@ export async function supportDetail(
   });
   return {
     session: asSupport(row, now),
-    messages: paged(
-      records.map((entry) => ({
-        ...entry,
-        at: entry.at.toISOString(),
-        type: entry.type ?? "unknown",
-        body: safeBody(entry.body),
-      })),
-    ),
+    messages: records.map(({ ticket_id, ...entry }) => ({
+      ...entry,
+      at: entry.at.toISOString(),
+      type: entry.type ?? "unknown",
+      body: safeBody(entry.body),
+      ticketId: asId(ticket_id),
+    })),
     submissions: submissionRows.map((item) => submissionView(item, ticketPage)),
     draft:
       draft || feedback
@@ -225,6 +253,93 @@ export async function supportDetail(
             feedback: feedback?.outcome ?? null,
           }
         : null,
+  };
+}
+
+export async function supportDetail(
+  store: Database,
+  phone: string,
+  id: string,
+  page: number | undefined,
+  now: Date,
+  ticketPage?: string,
+) {
+  const result = await supportRecords(
+    store,
+    phone,
+    id,
+    now,
+    {
+      messageOffset: offset(page),
+      messages: pageSize + 1,
+      submissions: pageSize,
+    },
+    ticketPage,
+  );
+  return result && { ...result, messages: paged(result.messages) };
+}
+
+export async function supportExport(
+  store: Database,
+  phone: string,
+  id: string,
+  now: Date,
+) {
+  const maxMessages = 1000;
+  const maxSubmissions = 100;
+  const result = await supportRecords(store, phone, id, now, {
+    messageOffset: 0,
+    messages: maxMessages + 1,
+    submissions: maxSubmissions + 1,
+  });
+  if (!result) return null;
+  const { startedAt, lastAt, active, phase, ticketId, hasIssue } =
+    result.session;
+
+  return {
+    version: 1 as const,
+    exportedAt: now.toISOString(),
+    session: { id, startedAt, lastAt, active, phase, ticketId, hasIssue },
+    draft: result.draft,
+    messages: result.messages
+      .slice(0, maxMessages)
+      .reverse()
+      .map(({ id, at, direction, type, body, state, step, ticketId }) => ({
+        id,
+        at,
+        direction,
+        type,
+        body,
+        state,
+        step,
+        ticketId,
+      })),
+    submissions: result.submissions
+      .slice(0, maxSubmissions)
+      .reverse()
+      .map(
+        ({
+          id,
+          ticketId,
+          state,
+          attachments,
+          attached,
+          uncertainAttachments,
+          updatedAt,
+          sessionId,
+        }) => ({
+          id,
+          ticketId,
+          state,
+          attachments,
+          attached,
+          uncertainAttachments,
+          updatedAt,
+          sessionId,
+        }),
+      ),
+    messagesTruncated: result.messages.length > maxMessages,
+    submissionsTruncated: result.submissions.length > maxSubmissions,
   };
 }
 

@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { apiClient } from "../../api-client.js";
+import { ApiFailure, apiClient } from "../../api-client.js";
 import { Button } from "../../components.js";
 import {
   adminData,
@@ -11,6 +11,7 @@ import {
   Panel,
   phaseLabels,
   QueryState,
+  requestMessage,
   shortDate,
   Status,
   typeLabels,
@@ -22,6 +23,22 @@ const feedback: Record<string, string> = {
   NOT_RESOLVED: "Não resolveu",
   SKIPPED: "Pulou a sugestão",
 };
+
+const attachmentErrors: Record<number, string> = {
+  404: "O anexo expirou ou não está mais disponível.",
+  503: "Não foi possível recuperar o anexo pelo WhatsApp. Tente novamente.",
+};
+
+function saveFile(file: Blob, name: string) {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export function SessionsPage() {
   const search = route.useSearch();
@@ -48,6 +65,40 @@ export function SessionsPage() {
         }),
       ),
   });
+  const files = useMutation({
+    mutationFn: async ({
+      id,
+      messageId,
+    }: {
+      id: string;
+      messageId?: string;
+    }) => {
+      const client = apiClient();
+      if (messageId) {
+        const result = await client.POST(
+          "/admin/support-sessions/{id}/attachments/{messageId}",
+          { params: { path: { id, messageId } }, parseAs: "blob" },
+        );
+        const file = adminData(result);
+        const name = /filename="(anexo-[a-f0-9]{8}\.[a-z0-9]{2,5})"/.exec(
+          result.response.headers.get("Content-Disposition") ?? "",
+        )?.[1];
+        saveFile(file, name ?? "anexo-" + messageId.slice(0, 8));
+        return;
+      }
+      const data = adminData(
+        await client.POST("/admin/support-sessions/{id}/export", {
+          params: { path: { id } },
+        }),
+      );
+      saveFile(
+        new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+        "atendimento-" + id + ".json",
+      );
+    },
+  });
+  const fileOperation =
+    files.variables?.id === id ? files.variables : undefined;
   return (
     <>
       <div className="mns-heading">
@@ -189,11 +240,28 @@ export function SessionsPage() {
           )}
           {detail.data && (
             <>
-              <p className="mns-muted">
-                Início em{" "}
-                {shortDate.format(new Date(detail.data.session.startedAt))} ·{" "}
-                {phaseLabels[detail.data.session.phase] ?? "Etapa desconhecida"}
-              </p>
+              <div className="mns-between mns-session-actions">
+                <p className="mns-muted">
+                  Início em{" "}
+                  {shortDate.format(new Date(detail.data.session.startedAt))} ·{" "}
+                  {phaseLabels[detail.data.session.phase] ??
+                    "Etapa desconhecida"}
+                </p>
+                <Button
+                  disabled={files.isPending}
+                  pending={
+                    !!fileOperation &&
+                    !fileOperation.messageId &&
+                    files.isPending
+                  }
+                  onClick={() => files.mutate({ id: detail.data.session.id })}
+                >
+                  Exportar JSON
+                </Button>
+              </div>
+              {fileOperation && !fileOperation.messageId && files.error && (
+                <p role="alert">{requestMessage(files.error)}</p>
+              )}
               {detail.data.draft && (
                 <div className="mns-record">
                   <h3>
@@ -249,7 +317,7 @@ export function SessionsPage() {
               <h3>Mensagens recentes</h3>
               <p className="mns-muted">
                 O conteúdo é exibido conforme a retenção e a proteção de dados
-                da identificação.
+                da identificação. Os anexos podem ser baixados por até 48 horas.
               </p>
               {!detail.data.messages.items.length && (
                 <p className="mns-empty">Nenhuma mensagem disponível.</p>
@@ -281,6 +349,30 @@ export function SessionsPage() {
                       )}
                       {item.state && <Status state={item.state} />}
                     </div>
+                    {item.downloadable && (
+                      <Button
+                        disabled={files.isPending}
+                        pending={
+                          fileOperation?.messageId === item.id &&
+                          files.isPending
+                        }
+                        onClick={() =>
+                          files.mutate({
+                            id: detail.data.session.id,
+                            messageId: item.id,
+                          })
+                        }
+                      >
+                        Baixar anexo
+                      </Button>
+                    )}
+                    {fileOperation?.messageId === item.id && files.error && (
+                      <p role="alert">
+                        {(files.error instanceof ApiFailure &&
+                          attachmentErrors[files.error.status]) ||
+                          requestMessage(files.error)}
+                      </p>
+                    )}
                   </li>
                 ))}
               </ol>

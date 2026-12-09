@@ -816,17 +816,17 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
           return Response.json({
             id: "10003",
             url: "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=10003",
-            mime_type: "image/jpeg",
-            file_size: 3,
+            mime_type: "application/pdf",
+            file_size: 4,
           });
         }
         if (url.hostname === "lookaside.fbsbx.com")
-          return new Response(new Uint8Array([255, 216, 255]), {
-            headers: { "content-type": "image/jpeg" },
+          return new Response("%PDF", {
+            headers: { "content-type": "application/pdf" },
           });
         if (url.pathname.endsWith("/Document")) {
           const multipart = await request.formData();
-          const filename = "mns-" + wiredDraftId + "-1.jpg";
+          const filename = "mns-" + wiredDraftId + "-1.pdf";
           const manifest = multipart.get("uploadManifest");
           if (typeof manifest !== "string")
             throw new Error("Expected GLPI upload manifest");
@@ -836,9 +836,7 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
           const file = multipart.get("filename[0]");
           if (!(file instanceof File)) throw new Error("Expected a file");
           expect(file.name).toBe(filename);
-          expect(new Uint8Array(await file.arrayBuffer())).toEqual(
-            new Uint8Array([255, 216, 255]),
-          );
+          expect(await file.text()).toBe("%PDF");
           return Response.json({ id: "19" }, { status: 201 });
         }
         if (url.pathname.endsWith("/ITILFollowup")) return Response.json([]);
@@ -978,6 +976,12 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
           "Descreva o problema",
         );
 
+        const document = {
+          type: "document",
+          document: { id: "10003", mime_type: "application/pdf" },
+        };
+        const attachment = await consult("wamid.pilot-attachment", document);
+        expect(attachment.body).toContain("Envie a descrição do problema");
         await vi.waitFor(async () => {
           const accepted = await database.whatsAppOutboundMessage.count({
             where: { businessPhoneId: wiredPhone, state: "ACCEPTED" },
@@ -990,14 +994,14 @@ it("continues signed onboarding and intake after restarts, with one reply per pr
         expect(await step("resume", "retomar")).toContain(
           "Descreva o problema",
         );
-        expect(await step("description", "Impressora <travou>.")).toContain(
-          "Título: Impressora do caixa",
+        const review = await step("description", "Impressora <travou>.");
+        expect(review).toContain("Título: Impressora do caixa");
+        expect(review).toContain("Anexos: 1");
+        const duplicate = await consult(
+          "wamid.pilot-attachment-duplicate",
+          document,
         );
-        const attachment = await consult("wamid.pilot-attachment", {
-          type: "image",
-          image: { id: "10003", mime_type: "image/jpeg" },
-        });
-        expect(attachment.body).toContain("Anexos: 1");
+        expect(duplicate.body).toContain("Este anexo já está no rascunho.");
         const store = await database.whatsAppConversation.findUniqueOrThrow({
           where: { scopeKey: wiredScope },
         });

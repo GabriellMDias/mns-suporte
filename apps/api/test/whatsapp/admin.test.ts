@@ -1,4 +1,4 @@
-import { randomUUID, scryptSync, createHmac } from "node:crypto";
+import { randomUUID, scryptSync, createHash, createHmac } from "node:crypto";
 import pino from "pino";
 import { expect, it, vi } from "vitest";
 import { withMigratedDatabase } from "../../scripts/migrated-database.js";
@@ -359,6 +359,228 @@ it("protects the console, persists and expires sessions, and classifies delivere
           })
         ).statusCode,
       ).toBe(429);
+    } finally {
+      await app.close();
+      await Promise.all([store.$disconnect(), owner.$disconnect()]);
+    }
+  });
+}, 60000);
+
+it("downloads only retained attachments and exports the protected session across pages", async () => {
+  await withMigratedDatabase(async (url, adminUrl) => {
+    const store = createDatabase(url);
+    const owner = createDatabase(adminUrl);
+    const app = createApp(logger).app;
+    const now = new Date();
+    const expired = new Date(+now - 3 * 86400000);
+    const id = randomUUID();
+    const otherSession = randomUUID();
+    const readAttachment = vi.fn(() =>
+      Promise.resolve({
+        kind: "downloaded" as const,
+        file: new Blob(["%PDF fixture"]),
+        extension: "pdf",
+      }),
+    );
+    registerAdmin(app, store, createAdminSession(store, adminConfig), {
+      phone,
+      evidence: createOperationalEvidence(),
+      readAttachment,
+    });
+    try {
+      await owner.whatsAppSupportSession.createMany({
+        data: [id, otherSession].map((sessionId) => ({
+          id: sessionId,
+          businessPhoneId: phone,
+          scopeKey: sessionId,
+          glpiUserId: 37,
+          phoneLastFour: "0100",
+          startedAt: expired,
+          lastAt: now,
+          phase: "menu",
+        })),
+      });
+      const inbound = {
+        businessPhoneId: phone,
+        senderPhone: "5511990000100",
+        supportSessionId: id,
+        supportStep: "description",
+        occurredAt: now,
+        receivedAt: now,
+        conversationProcessedAt: now,
+      };
+      const doc = {
+        type: "document",
+        mediaId: "12345678",
+        filename: "private.pdf",
+      };
+      await owner.whatsAppInboundMessage.createMany({
+        data: [
+          ...Array.from({ length: 26 }, (_, index) => ({
+            ...inbound,
+            messageId: "timeline-" + index,
+            receivedAt: new Date(+now - 30000 + index),
+            content: { type: "text", body: "Ver relatório" },
+          })),
+          { ...inbound, messageId: "fixture-document", content: doc },
+          {
+            ...inbound,
+            messageId: "fixture-other",
+            supportSessionId: otherSession,
+            content: doc,
+          },
+          {
+            ...inbound,
+            messageId: "fixture-expired",
+            receivedAt: expired,
+            conversationProcessedAt: expired,
+            content: doc,
+          },
+          {
+            ...inbound,
+            messageId: "fixture-code",
+            supportStep: "code",
+            content: { type: "text", body: "código protegido" },
+          },
+          {
+            ...inbound,
+            messageId: "fixture-masked",
+            content: {
+              type: "text",
+              body: "Contato: local@example.test, https://example.test/privado",
+            },
+          },
+        ],
+      });
+      const key = (value: string) =>
+        createHash("md5").update(value).digest("hex");
+      const detailUrl = "/admin/support-sessions/" + id;
+      const downloadUrl = detailUrl + "/attachments/" + key("fixture-document");
+      const exportUrl = detailUrl + "/export";
+      const origin = adminConfig.origin;
+      const signIn = await app.inject({
+        method: "POST",
+        url: "/admin/session",
+        headers: { origin },
+        payload: { username, password },
+      });
+      const cookie = String(signIn.headers["set-cookie"]).split(";")[0];
+      const headers = { origin, cookie };
+      const post = (url: string) =>
+        app.inject({ method: "POST", url, headers });
+      expect(
+        (
+          await app.inject({
+            method: "POST",
+            url: downloadUrl,
+            headers: { origin },
+          })
+        ).statusCode,
+      ).toBe(401);
+      expect(
+        (
+          await app.inject({
+            method: "POST",
+            url: exportUrl,
+            headers: { cookie },
+          })
+        ).statusCode,
+      ).toBe(403);
+
+      const detail = await app.inject({ url: detailUrl, headers });
+      expect(detail.statusCode, detail.body).toBe(200);
+      const recent = detail.json<{
+        messages: {
+          next: boolean;
+          items: { id: string; downloadable: boolean }[];
+        };
+      }>().messages;
+      expect(recent.next).toBe(true);
+      expect(
+        recent.items.find((item) => item.id === key("fixture-document")),
+      ).toMatchObject({
+        downloadable: true,
+      });
+      expect(
+        (await post(detailUrl + "/attachments/" + key("fixture-other")))
+          .statusCode,
+      ).toBe(404);
+      expect(
+        (await post(detailUrl + "/attachments/" + key("fixture-expired")))
+          .statusCode,
+      ).toBe(404);
+      expect(readAttachment).not.toHaveBeenCalled();
+      const address = await app.listen({ host: "127.0.0.1", port: 0 });
+      const download = await fetch(address + downloadUrl, {
+        method: "POST",
+        headers,
+      });
+      expect(download.status).toBe(200);
+      expect(Object.fromEntries(download.headers)).toMatchObject({
+        "content-type": "application/octet-stream",
+        "content-disposition":
+          'attachment; filename="anexo-' +
+          key("fixture-document").slice(0, 8) +
+          '.pdf"',
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+      });
+      expect(await download.text()).toBe("%PDF fixture");
+      expect(readAttachment).toHaveBeenCalledWith(
+        doc.mediaId,
+        expect.any(AbortSignal),
+      );
+      const repeat = await fetch(address + downloadUrl, {
+        method: "POST",
+        headers,
+      });
+      expect(repeat.status).toBe(200);
+      expect(await repeat.text()).toBe("%PDF fixture");
+
+      const exported = await post(exportUrl);
+      expect(exported.statusCode, exported.body).toBe(200);
+      const data = exported.json<{
+        session: unknown;
+        messages: {
+          at: string;
+          id: string;
+          body: string | null;
+          step: string;
+        }[];
+      }>();
+      expect(data).toMatchObject({
+        version: 1,
+        session: { id },
+        messagesTruncated: false,
+        submissionsTruncated: false,
+      });
+      expect(
+        data.messages.find(({ id }) => id === key("fixture-code")),
+      ).toMatchObject({
+        step: "code",
+        body: null,
+      });
+      expect(
+        data.messages.find(({ id }) => id === key("fixture-masked")),
+      ).toMatchObject({
+        body: "Contato: [e-mail oculto], [link oculto]",
+      });
+      expect(data.messages).toHaveLength(30);
+      const times = data.messages.map(({ at }) => at);
+      expect(times).toEqual([...times].sort());
+      expect(data.session).not.toHaveProperty("userId");
+      expect(data.session).not.toHaveProperty("phone");
+      expect(exported.body).not.toMatch(
+        /private\.pdf|12345678|código protegido|local@example\.test/u,
+      );
+      expect(
+        await owner.whatsAppAdminAudit.findMany({ select: { action: true } }),
+      ).toEqual(
+        expect.arrayContaining([
+          { action: "support.attachment.download" },
+          { action: "support.export" },
+        ]),
+      );
     } finally {
       await app.close();
       await Promise.all([store.$disconnect(), owner.$disconnect()]);

@@ -26,6 +26,23 @@ const extensions = new Map([
   ["audio/amr", "amr"],
 ]);
 
+const documentExtensions = new Map([
+  ["application/pdf", "pdf"],
+  ["text/plain", "txt"],
+  ["application/vnd.ms-excel", "xls"],
+  ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"],
+  ["application/msword", "doc"],
+  [
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "docx",
+  ],
+  ["application/vnd.ms-powerpoint", "ppt"],
+  [
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "pptx",
+  ],
+]);
+
 type MediaResult =
   | { kind: "downloaded"; file: Blob; extension: string }
   | { kind: "unavailable" | "unsupported" };
@@ -78,6 +95,7 @@ export function createWhatsAppMediaReader(
   phoneNumberId: string,
   config: WhatsAppOutboundConfig,
   fetchMedia = fetch,
+  { recovery = false } = {},
 ) {
   return async (mediaId: string, signal: AbortSignal): Promise<MediaResult> => {
     if (!Value.Check(mediaIdSchema, mediaId)) return { kind: "unsupported" };
@@ -88,7 +106,10 @@ export function createWhatsAppMediaReader(
     const init = {
       headers: { authorization: "Bearer " + config.accessToken },
       redirect: "error" as const,
-      signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+      signal: AbortSignal.any([
+        signal,
+        AbortSignal.timeout(recovery ? 30_000 : 10_000),
+      ]),
     };
     try {
       const metadata = await fetchMedia(metadataUrl, init);
@@ -102,9 +123,15 @@ export function createWhatsAppMediaReader(
       if (!Value.Check(metadataSchema, value) || value.id !== mediaId)
         return { kind: "unavailable" };
       const mime = normalizedMime(value.mime_type) ?? "";
-      const extension = extensions.get(mime);
+      const document = recovery ? documentExtensions.get(mime) : undefined;
+      const extension = document ?? extensions.get(mime);
       const size = Number(value.file_size);
-      if (!extension || size < 1 || size > maxBytes)
+      const limit = document
+        ? 100_000_000
+        : recovery && mime.startsWith("audio/")
+          ? 16_000_000
+          : maxBytes;
+      if (!extension || size < 1 || size > limit)
         return { kind: "unsupported" };
 
       const url = URL.parse(value.url);
@@ -119,7 +146,10 @@ export function createWhatsAppMediaReader(
       const download = await fetchMedia(url, init);
       if (!download.ok) {
         await download.body?.cancel();
-        return { kind: "unavailable" };
+        return {
+          kind:
+            download.status === 404 && recovery ? "unsupported" : "unavailable",
+        };
       }
       const file = await readDownload(download, mime, size, value.sha256);
       return file

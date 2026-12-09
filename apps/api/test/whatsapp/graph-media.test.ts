@@ -38,6 +38,31 @@ it("requests phone-scoped metadata and validates the downloaded length and diges
   ).toBe(true);
 });
 
+it("recovers office documents for the panel and maps expired provider downloads", async () => {
+  const mime =
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const fetchMedia = vi
+    .fn<typeof fetch>()
+    .mockImplementation((url) =>
+      Promise.resolve(
+        new Request(url).url === metadata.url
+          ? new Response(bytes, { headers: { "content-type": mime } })
+          : Response.json({ ...metadata, mime_type: mime }),
+      ),
+    );
+  const dispatch = createWhatsAppMediaReader(phoneId, config, fetchMedia);
+  const recover = createWhatsAppMediaReader(phoneId, config, fetchMedia, {
+    recovery: true,
+  });
+  expect(await dispatch(mediaId, signal)).toEqual({ kind: "unsupported" });
+  const file = await recover(mediaId, signal);
+  expect(file).toMatchObject({ kind: "downloaded", extension: "xlsx" });
+  fetchMedia
+    .mockResolvedValueOnce(Response.json(metadata))
+    .mockResolvedValueOnce(new Response(null, { status: 404 }));
+  expect(await recover(mediaId, signal)).toEqual({ kind: "unsupported" });
+});
+
 it("declines unsupported metadata before downloading and rejects incorrect binary data", async () => {
   const fetchMedia = vi
     .fn<typeof fetch>()

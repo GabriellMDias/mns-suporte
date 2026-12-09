@@ -174,6 +174,12 @@ const prompts = {
     "Digite *1* para editar o título, *2* para editar a descrição ou *3* para gerenciar os anexos.",
   ),
 };
+const titleRequired = text("Envie um título de até 120 caracteres.");
+const descriptionRequired = text(
+  "Envie a descrição do problema em texto, com até " +
+    descriptionLimit +
+    " caracteres.",
+);
 const aliases: Readonly<Record<string, string>> = {
   "abrir chamado": "menu:open",
   retomar: "menu:open",
@@ -277,6 +283,16 @@ function reviewAfterDescription(
       );
 }
 
+function isAttachment(
+  input: ConversationInput,
+): input is Draft["attachments"][number] {
+  return (
+    input.type === "image" ||
+    input.type === "audio" ||
+    input.type === "document"
+  );
+}
+
 function routeDraft(
   draft: Draft,
   input: ConversationInput,
@@ -289,33 +305,37 @@ function routeDraft(
     intake(draft, reply, noticesEnabled);
   if (draft.confirmedAt)
     return { state: withDraft("menu", draft), reply: pendingReply };
-  if (draft.step === "review" || draft.step === "attachments") {
-    if (command === "draft:clear-media")
-      return show({
-        ...draft,
-        revision: draft.revision + 1,
-        attachments: [],
-      });
-    if (
-      input.type === "image" ||
-      input.type === "audio" ||
-      input.type === "document"
-    ) {
-      if (draft.attachments.some(({ mediaId }) => mediaId === input.mediaId))
-        return show(draft, text("Este anexo já está no rascunho."));
-      if (draft.attachments.length >= 5)
-        return show(
-          draft,
-          text(
-            "O rascunho já tem cinco anexos. Digite *Limpar anexos* para remover todos.",
-          ),
-        );
-      return show({
+  if (
+    command === "draft:clear-media" &&
+    (draft.step === "review" || draft.step === "attachments")
+  )
+    return show({
+      ...draft,
+      revision: draft.revision + 1,
+      attachments: [],
+    });
+  if (isAttachment(input)) {
+    if (draft.attachments.some(({ mediaId }) => mediaId === input.mediaId))
+      return show(draft, text("Este anexo já está no rascunho."));
+    if (draft.attachments.length >= 5)
+      return show(
+        draft,
+        text(
+          "O rascunho já tem cinco anexos. Digite *Limpar anexos* para remover todos.",
+        ),
+      );
+    return show(
+      {
         ...draft,
         revision: draft.revision + 1,
         attachments: [...draft.attachments, input],
-      });
-    }
+      },
+      draft.step === "title"
+        ? titleRequired
+        : draft.step === "description"
+          ? descriptionRequired
+          : undefined,
+    );
   }
   switch (draft.step) {
     case "guidance": {
@@ -397,7 +417,7 @@ function routeDraft(
           ? input.body.replace(/[\s\p{Cc}]+/gu, " ").trim()
           : "";
       if (!value || value.length > titleLimit || !value.isWellFormed())
-        return show(draft, text("Envie um título de até 120 caracteres."));
+        return show(draft, titleRequired);
       const updated = { ...draft, title: value, revision: draft.revision + 1 };
       return draft.description
         ? reviewAfterDescription(updated, noticesEnabled, guidanceEnabled)
@@ -406,14 +426,7 @@ function routeDraft(
     case "description": {
       const value = input.type === "text" && !command ? input.body.trim() : "";
       if (!value || value.length > descriptionLimit)
-        return show(
-          draft,
-          text(
-            "Envie a descrição do problema em texto, com até " +
-              descriptionLimit +
-              " caracteres.",
-          ),
-        );
+        return show(draft, descriptionRequired);
       return reviewAfterDescription(
         {
           ...draft,
@@ -680,7 +693,11 @@ export function routeConversation(
       noticesEnabled,
     );
   }
-  if (state.phase === "intake" && draft)
+  if (
+    draft &&
+    (state.phase === "intake" ||
+      (state.phase === "menu" && !draft.confirmedAt && isAttachment(input)))
+  )
     return routeDraft(
       draft,
       input,

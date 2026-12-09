@@ -112,7 +112,9 @@
                         "type",
                         "body",
                         "state",
-                        "step"
+                        "step",
+                        "downloadable",
+                        "ticketId"
                       ],
                       "properties": {
                         "id": { "type": "string" },
@@ -147,6 +149,17 @@
                         },
                         "step": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }]
+                        },
+                        "downloadable": { "type": "boolean" },
+                        "ticketId": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            { "type": "null" }
+                          ]
                         }
                       }
                     }
@@ -314,7 +327,9 @@
                     "type",
                     "body",
                     "state",
-                    "step"
+                    "step",
+                    "downloadable",
+                    "ticketId"
                   ],
                   "properties": {
                     "id": { "type": "string" },
@@ -349,6 +364,17 @@
                     },
                     "step": {
                       "anyOf": [{ "type": "string" }, { "type": "null" }]
+                    },
+                    "downloadable": { "type": "boolean" },
+                    "ticketId": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        { "type": "null" }
+                      ]
                     }
                   }
                 }
@@ -511,6 +537,16 @@
         {
           "name": "messages.items[].step",
           "type": "string | null",
+          "required": true
+        },
+        {
+          "name": "messages.items[].downloadable",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "messages.items[].ticketId",
+          "type": "integer (minimum 1, maximum 9007199254740991) | null",
           "required": true
         },
         { "name": "messages.next", "type": "boolean", "required": true },

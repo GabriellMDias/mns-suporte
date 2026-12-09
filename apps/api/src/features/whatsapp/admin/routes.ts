@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { Readable } from "node:stream";
 import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { WhatsAppAdminConfig } from "../../../config.js";
@@ -6,6 +8,7 @@ import { coreErrors, errorResponder } from "../../../errors.js";
 import type { createGlpiClient } from "../../../integrations/glpi/client.js";
 import type { AppInstance } from "../../../module.js";
 import { currentTraceId } from "../../../request-context.js";
+import type { createWhatsAppMediaReader } from "../graph-media.js";
 import { admin, adminErrors } from "./contracts.js";
 import type { OperationalEvidence } from "./evidence.js";
 import {
@@ -20,12 +23,14 @@ import {
   reconcileTicket,
   readSettings,
   submissions,
+  supportAttachment,
   supportDetail,
+  supportExport,
   supportSessions,
   writeRate,
   writeSettings,
 } from "./records.js";
-import type { AdminSession } from "./session.js";
+import { adminActor, type AdminSession } from "./session.js";
 
 const respond = errorResponder({ ...coreErrors, ...adminErrors });
 export function adminFailure(
@@ -46,12 +51,27 @@ export function registerAdmin(
     config?: WhatsAppAdminConfig;
     evidence: OperationalEvidence;
     supportContact?: string;
+    readAttachment?: ReturnType<typeof createWhatsAppMediaReader>;
     verifyTicket?: ReturnType<
       typeof createGlpiClient
     >["verifyTicketDraftReference"];
   },
 ) {
-  const { phone, config, evidence } = options;
+  const { phone, config, evidence, readAttachment } = options;
+  let downloading = false;
+  const auditSupportAccess = (
+    action: "support.export" | "support.attachment.download",
+    target: string,
+  ) =>
+    store.whatsAppAdminAudit.createMany({
+      data: {
+        id: randomUUID(),
+        actor: adminActor,
+        action,
+        target,
+        occurredAt: new Date(),
+      },
+    });
   const settings = () => readSettings(store, options.supportContact ?? null);
   void app.register((instance, _options, done) => {
     const routes = instance.withTypeProvider<TypeBoxTypeProvider>();
@@ -130,6 +150,79 @@ export function registerAdmin(
           new Date(),
           config?.glpiTicketUrl,
         )) ?? adminFailure(request, reply, "RESOURCE_NOT_FOUND"),
+    );
+    routes.post(
+      admin.export.url,
+      { schema: admin.export.schema },
+      async (request, reply) => {
+        const { id } = request.params;
+        const result = await supportExport(store, phone, id, new Date());
+        if (!result) return adminFailure(request, reply, "RESOURCE_NOT_FOUND");
+        await auditSupportAccess("support.export", id);
+        return result;
+      },
+    );
+    routes.post(
+      admin.attachment.url,
+      { schema: admin.attachment.schema },
+      async (request, reply) => {
+        if (!readAttachment)
+          return adminFailure(request, reply, "SERVICE_UNAVAILABLE");
+        const { id, messageId } = request.params;
+        const mediaId = await supportAttachment(
+          store,
+          phone,
+          id,
+          messageId,
+          new Date(),
+        );
+        if (!mediaId) return adminFailure(request, reply, "RESOURCE_NOT_FOUND");
+        if (downloading) return adminFailure(request, reply, "RATE_LIMITED");
+        downloading = true;
+        let streaming = false;
+        const release = () => {
+          reply.raw.off("finish", release);
+          reply.raw.off("close", release);
+          downloading = false;
+        };
+        try {
+          reply.raw.setTimeout(35_000);
+          const result = await readAttachment(mediaId, request.signal);
+          if (result.kind !== "downloaded")
+            return adminFailure(
+              request,
+              reply,
+              result.kind === "unsupported"
+                ? "RESOURCE_NOT_FOUND"
+                : "SERVICE_UNAVAILABLE",
+            );
+          await auditSupportAccess(
+            "support.attachment.download",
+            id + ":" + messageId,
+          );
+          if (request.signal.aborted || reply.raw.destroyed) return reply;
+          reply.raw.once("finish", release);
+          reply.raw.once("close", release);
+          const binaryReply: FastifyReply = reply;
+          binaryReply
+            .type("application/octet-stream")
+            .header(
+              "Content-Disposition",
+              'attachment; filename="anexo-' +
+                messageId.slice(0, 8) +
+                "." +
+                result.extension +
+                '"',
+            )
+            .header("Content-Length", result.file.size)
+            .header("X-Content-Type-Options", "nosniff")
+            .send(Readable.from(result.file.stream()));
+          streaming = true;
+          return binaryReply;
+        } finally {
+          if (!streaming) release();
+        }
+      },
     );
     routes.get(
       admin.messages.url,

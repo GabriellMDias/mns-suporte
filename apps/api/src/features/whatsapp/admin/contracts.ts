@@ -92,6 +92,26 @@ const submission = Type.Object({
   updatedAt: instant,
   sessionId: nullable(deliveryIdSchema),
 });
+const supportMessage = Type.Object({
+  id: text,
+  at: instant,
+  direction: Type.Union([Type.Literal("inbound"), Type.Literal("outbound")]),
+  type: text,
+  body: nullable(text),
+  state: nullable(outboundState),
+  step: nullable(text),
+  downloadable: Type.Boolean(),
+  ticketId: nullable(id),
+});
+const supportDraft = nullable(
+  Type.Object({
+    title: nullable(text),
+    description: nullable(text),
+    step: text,
+    feedback: nullable(text),
+    attachments: count,
+  }),
+);
 const message = Type.Object({
   id: deliveryIdSchema,
   userId: nullable(id),
@@ -286,34 +306,52 @@ export const admin = {
       response: {
         200: Type.Object({
           session,
-          messages: paged(
-            Type.Object({
-              id: text,
-              at: instant,
-              direction: Type.Union([
-                Type.Literal("inbound"),
-                Type.Literal("outbound"),
-              ]),
-              type: text,
-              body: nullable(text),
-              state: nullable(outboundState),
-              step: nullable(text),
-            }),
-          ),
-          draft: nullable(
-            Type.Object({
-              title: nullable(text),
-              description: nullable(text),
-              step: text,
-              feedback: nullable(text),
-              attachments: count,
-            }),
-          ),
+          messages: paged(supportMessage),
+          draft: supportDraft,
           submissions: Type.Array(submission),
         }),
       },
     },
   ),
+  export: operation(
+    "POST",
+    "support-sessions/:id/export",
+    "adminSupportExport",
+    "Export retained support details in chronological order.",
+    {
+      params: Type.Object({ id: deliveryIdSchema }),
+      response: {
+        200: Type.Object({
+          version: Type.Literal(1),
+          exportedAt: instant,
+          session: Type.Omit(session, ["userId", "phone"]),
+          messages: Type.Array(Type.Omit(supportMessage, ["downloadable"])),
+          draft: supportDraft,
+          submissions: Type.Array(
+            Type.Omit(submission, ["userId", "ticketUrl"]),
+          ),
+          messagesTruncated: Type.Boolean(),
+          submissionsTruncated: Type.Boolean(),
+        }),
+      },
+    },
+  ),
+  attachment: {
+    ...operation(
+      "POST",
+      "support-sessions/:id/attachments/:messageId",
+      "adminSupportAttachment",
+      "Download one retained inbound support attachment.",
+      {
+        params: Type.Object({
+          id: deliveryIdSchema,
+          messageId: Type.String({ pattern: "^[a-f0-9]{32}$" }),
+        }),
+        response: { 200: Type.String({ format: "binary" }) },
+      },
+    ),
+    responseContentTypes: { 200: "application/octet-stream" },
+  },
   messages: operation(
     "GET",
     "messages",
