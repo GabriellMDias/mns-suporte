@@ -153,21 +153,15 @@ export async function supportSessions(
   };
 }
 
-function safeBody(value: unknown, preserveCredentialMentions = false) {
+function safeBody(value: unknown) {
   if (typeof value !== "string") return null;
   if (
-    !preserveCredentialMentions &&
     /\b(?:senha|password|token|secret|segredo|authorization|bearer|credencial)\b/iu.test(
       value,
     )
   )
     return null;
   return value
-    .replace(
-      /\b(senha|password|token|secret|segredo|authorization|credencial)(?:\s*[:=]\s*|\s+(?:é|is)\s+)[^\r\n]+/giu,
-      "$1 [credencial oculta]",
-    )
-    .replace(/\bbearer\s+\S+/giu, "[credencial oculta]")
     .replace(
       /\b(?:eyJ[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){1,2}|[A-Fa-f0-9]{24,}|(?:sk|EA)[A-Za-z0-9_-]{20,})\b/g,
       "[credencial oculta]",
@@ -498,7 +492,7 @@ export async function messageContent(
       ? row.payload.content
       : undefined;
   return {
-    body: safeBody(content?.body, true),
+    body: safeBody(content?.body),
     buttons:
       content?.type === "buttons"
         ? content.buttons.flatMap(({ title }) => safeBody(title) ?? [])

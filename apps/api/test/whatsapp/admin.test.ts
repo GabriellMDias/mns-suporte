@@ -386,6 +386,7 @@ it("reads retained outbound content and contacts under the administrator and pho
     const sessionId = randomUUID();
     const reply = randomUUID();
     const notice = randomUUID();
+    const protectedReply = randomUUID();
     const other = randomUUID();
     const menu = randomUUID();
     const expired = randomUUID();
@@ -437,13 +438,24 @@ it("reads retained outbound content and contacts under the administrator and pho
         requiredGlpiUserId: 37,
         content: {
           type: "text",
-          body: "A troca de senha foi concluída.\nSenha: valor-restrito",
+          body: "O acesso ao relatório foi liberado.",
         },
         closure: { consentId, ticketId: 801, event: "followup" },
       };
       await owner.whatsAppOutboundMessage.createMany({
         data: [
           { ...outbound, id: reply, payload: followup },
+          {
+            ...outbound,
+            id: protectedReply,
+            payload: {
+              ...followup,
+              content: {
+                type: "text",
+                body: "Sua senha temporária é Fixture123!",
+              },
+            },
+          },
           {
             ...outbound,
             id: notice,
@@ -500,9 +512,13 @@ it("reads retained outbound content and contacts under the administrator and pho
       const publicReply = await get(detail + reply);
       expect(publicReply.headers["cache-control"]).toBe("no-store");
       expect(publicReply.json()).toEqual({
-        body: "A troca de senha foi concluída.\nSenha [credencial oculta]",
+        body: "O acesso ao relatório foi liberado.",
         buttons: [],
       });
+      const hidden = await get(detail + protectedReply);
+      expect(hidden.statusCode).toBe(200);
+      expect(hidden.json()).toEqual({ body: null, buttons: [] });
+      expect(hidden.body).not.toContain("Fixture123!");
       expect((await get(detail + notice)).json()).toMatchObject({
         body: "Chamado #801 concluído.",
       });
