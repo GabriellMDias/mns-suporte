@@ -4,6 +4,7 @@ import type { WhatsAppOutboundConfig } from "../../config.js";
 import {
   detailedClosureTemplateName,
   personalizedClosureTemplateName,
+  publicReplyTemplateName,
   providerIdentifier,
   type OutboundPayload,
 } from "./outbound-contract.js";
@@ -63,6 +64,7 @@ function messageRequest(
   const { recipient, content } = payload;
   const personalized = templateName === personalizedClosureTemplateName;
   const firstName = payload.closure?.details?.firstName;
+  const publicReply = payload.closure?.followupNotice;
   const address =
     recipient.kind === "phone"
       ? { to: recipient.value }
@@ -81,38 +83,44 @@ function messageRequest(
             components: [
               {
                 type: "body",
-                parameters: [
-                  ...(personalized
-                    ? [
-                        {
-                          type: "text",
-                          text: firstName ? `${firstName}!` : "tudo bem?",
-                        },
-                      ]
-                    : []),
-                  { type: "text", text: String(payload.closure.ticketId) },
-                  ...(personalized ||
-                  templateName === detailedClosureTemplateName
-                    ? [
-                        {
-                          type: "text",
-                          text: templateText(
-                            payload.closure.details?.title ?? "",
-                            160,
-                            "Título indisponível",
-                          ),
-                        },
-                        {
-                          type: "text",
-                          text: templateText(
-                            payload.closure.details?.solution ?? "",
-                            650,
-                            "Solução indisponível neste aviso.",
-                          ),
-                        },
-                      ]
-                    : []),
-                ],
+                parameters: publicReply
+                  ? [
+                      publicReply.greeting,
+                      String(payload.closure.ticketId),
+                      publicReply.title,
+                    ].map((text) => ({ type: "text", text }))
+                  : [
+                      ...(personalized
+                        ? [
+                            {
+                              type: "text",
+                              text: firstName ? `${firstName}!` : "tudo bem?",
+                            },
+                          ]
+                        : []),
+                      { type: "text", text: String(payload.closure.ticketId) },
+                      ...(personalized ||
+                      templateName === detailedClosureTemplateName
+                        ? [
+                            {
+                              type: "text",
+                              text: templateText(
+                                payload.closure.details?.title ?? "",
+                                160,
+                                "Título indisponível",
+                              ),
+                            },
+                            {
+                              type: "text",
+                              text: templateText(
+                                payload.closure.details?.solution ?? "",
+                                650,
+                                "Solução indisponível neste aviso.",
+                              ),
+                            },
+                          ]
+                        : []),
+                    ],
               },
             ],
           },
@@ -147,14 +155,18 @@ export function createWhatsAppGraphSender(
     phoneNumberId +
     "/messages";
   return async (id, payload, signal, customerWindowEndsAt) => {
-    const needsTemplate =
-      payload.closure &&
-      (!customerWindowEndsAt || customerWindowEndsAt.getTime() <= Date.now());
-    if (
-      needsTemplate &&
-      (payload.closure?.event || !config.closureTemplateName)
-    )
-      return { kind: "expired" };
+    const closure = payload.closure;
+    const windowOpen =
+      !!customerWindowEndsAt && customerWindowEndsAt.getTime() > Date.now();
+    let templateName: string | undefined;
+    if (closure?.followupNotice) {
+      if (windowOpen) return { kind: "expired" };
+      templateName = publicReplyTemplateName;
+    } else if (closure && !windowOpen) {
+      if (closure.event || !config.closureTemplateName)
+        return { kind: "expired" };
+      templateName = config.closureTemplateName;
+    }
     try {
       const response = await fetchMessage(url, {
         method: "POST",
@@ -164,13 +176,7 @@ export function createWhatsAppGraphSender(
         },
         redirect: "error",
         signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
-        body: JSON.stringify(
-          messageRequest(
-            id,
-            payload,
-            needsTemplate ? config.closureTemplateName : undefined,
-          ),
-        ),
+        body: JSON.stringify(messageRequest(id, payload, templateName)),
       });
       const body: unknown = await response.json();
       if (response.status === 408) return { kind: "uncertain" };

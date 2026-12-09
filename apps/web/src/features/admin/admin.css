@@ -202,6 +202,10 @@
 .mns-conversation li.outbound { margin-left: min(2rem, 5vw); background: var(--surface-muted); }
 .mns-conversation li.inbound { margin-right: min(2rem, 5vw); }
 .mns-user-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.mns-contact { display: grid; gap: 0.18rem; overflow-wrap: anywhere; }
+.mns-contact-email { overflow-wrap: anywhere; }
+.mns-message-toggle { display: block; margin-block: 0.25rem; white-space: nowrap; }
+.mns-message-preview { max-width: min(calc(100vw - 5rem), 44rem); }
 .mns-pager { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.55rem; flex-wrap: wrap; color: var(--muted); }
 .mns-shell table { border-collapse: collapse; width: 100%; text-align: left; }
 .mns-shell table th, .mns-shell table td { padding: 0.48rem; border-bottom: 1px solid var(--border); vertical-align: top; }

@@ -57,7 +57,8 @@
             },
             "intakeEnabled": { "type": "boolean" },
             "guidanceEnabled": { "type": "boolean" },
-            "revision": { "type": "integer", "minimum": 0 }
+            "revision": { "type": "integer", "minimum": 0 },
+            "publicReplyTemplateEnabled": { "type": "boolean" }
           }
         }
       }
@@ -93,7 +94,8 @@
         },
         "intakeEnabled": { "type": "boolean" },
         "guidanceEnabled": { "type": "boolean" },
-        "revision": { "type": "integer", "minimum": 0 }
+        "revision": { "type": "integer", "minimum": 0 },
+        "publicReplyTemplateEnabled": { "type": "boolean" }
       }
     },
     "fields": [
@@ -110,7 +112,12 @@
       { "name": "currency", "type": "\"BRL\" | \"USD\"", "required": true },
       { "name": "intakeEnabled", "type": "boolean", "required": true },
       { "name": "guidanceEnabled", "type": "boolean", "required": true },
-      { "name": "revision", "type": "integer (minimum 0)", "required": true }
+      { "name": "revision", "type": "integer (minimum 0)", "required": true },
+      {
+        "name": "publicReplyTemplateEnabled",
+        "type": "boolean",
+        "required": false
+      }
     ]
   },
   "responses": [
@@ -128,6 +135,7 @@
               "intakeEnabled",
               "guidanceEnabled",
               "revision",
+              "publicReplyTemplateEnabled",
               "environmentContact",
               "rates"
             ],
@@ -156,6 +164,7 @@
               "intakeEnabled": { "type": "boolean" },
               "guidanceEnabled": { "type": "boolean" },
               "revision": { "type": "integer", "minimum": 0 },
+              "publicReplyTemplateEnabled": { "type": "boolean" },
               "environmentContact": {
                 "anyOf": [{ "type": "string" }, { "type": "null" }]
               },
@@ -212,6 +221,7 @@
           "intakeEnabled",
           "guidanceEnabled",
           "revision",
+          "publicReplyTemplateEnabled",
           "environmentContact",
           "rates"
         ],
@@ -240,6 +250,7 @@
           "intakeEnabled": { "type": "boolean" },
           "guidanceEnabled": { "type": "boolean" },
           "revision": { "type": "integer", "minimum": 0 },
+          "publicReplyTemplateEnabled": { "type": "boolean" },
           "environmentContact": {
             "anyOf": [{ "type": "string" }, { "type": "null" }]
           },
@@ -300,6 +311,11 @@
         { "name": "intakeEnabled", "type": "boolean", "required": true },
         { "name": "guidanceEnabled", "type": "boolean", "required": true },
         { "name": "revision", "type": "integer (minimum 0)", "required": true },
+        {
+          "name": "publicReplyTemplateEnabled",
+          "type": "boolean",
+          "required": true
+        },
         {
           "name": "environmentContact",
           "type": "string | null",

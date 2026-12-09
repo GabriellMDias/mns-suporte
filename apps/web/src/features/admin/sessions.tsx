@@ -15,6 +15,7 @@ import {
   shortDate,
   Status,
   typeLabels,
+  whatsAppNumber,
 } from "./shared.js";
 
 const route = getRouteApi("/atendimentos");
@@ -194,9 +195,14 @@ export function SessionsPage() {
                   : "Colaborador não identificado"}
               </strong>
               <small>
-                {item.phone ? "WhatsApp •••• " + item.phone : "WhatsApp oculto"}{" "}
+                {item.phoneNumber
+                  ? whatsAppNumber(item.phoneNumber)
+                  : item.phone
+                    ? "WhatsApp final " + item.phone
+                    : "WhatsApp indisponível"}{" "}
                 · {shortDate.format(new Date(item.lastAt))}
               </small>
+              {item.email && <small>{item.email}</small>}
               <small>
                 {phaseLabels[item.phase] ?? "Etapa desconhecida"} ·{" "}
                 {item.active ? "Em andamento" : "Encerrado"}
@@ -262,6 +268,23 @@ export function SessionsPage() {
               {fileOperation && !fileOperation.messageId && files.error && (
                 <p role="alert">{requestMessage(files.error)}</p>
               )}
+              <div className="mns-record mns-contact">
+                <strong>
+                  {detail.data.session.userId
+                    ? "Usuário GLPI #" + detail.data.session.userId
+                    : "Colaborador não identificado"}
+                </strong>
+                <span>
+                  {detail.data.session.phoneNumber
+                    ? whatsAppNumber(detail.data.session.phoneNumber)
+                    : detail.data.session.phone
+                      ? "WhatsApp final " + detail.data.session.phone
+                      : "WhatsApp indisponível"}
+                </span>
+                <span>
+                  {detail.data.session.email ?? "E-mail indisponível"}
+                </span>
+              </div>
               {detail.data.draft && (
                 <div className="mns-record">
                   <h3>

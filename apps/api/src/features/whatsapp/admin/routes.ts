@@ -19,6 +19,7 @@ import {
   reportPeriod,
 } from "./overview.js";
 import {
+  messageContent,
   messages,
   reconcileTicket,
   readSettings,
@@ -29,6 +30,7 @@ import {
   supportSessions,
   writeRate,
   writeSettings,
+  type ReadUserEmails,
 } from "./records.js";
 import { adminActor, type AdminSession } from "./session.js";
 
@@ -51,13 +53,14 @@ export function registerAdmin(
     config?: WhatsAppAdminConfig;
     evidence: OperationalEvidence;
     supportContact?: string;
+    readUserEmails?: ReadUserEmails;
     readAttachment?: ReturnType<typeof createWhatsAppMediaReader>;
     verifyTicket?: ReturnType<
       typeof createGlpiClient
     >["verifyTicketDraftReference"];
   },
 ) {
-  const { phone, config, evidence, readAttachment } = options;
+  const { phone, config, evidence, readAttachment, readUserEmails } = options;
   let downloading = false;
   const auditSupportAccess = (
     action: "support.export" | "support.attachment.download",
@@ -136,7 +139,13 @@ export function registerAdmin(
       admin.sessions.url,
       { schema: admin.sessions.schema },
       async (request) =>
-        supportSessions(store, phone, request.query, new Date()),
+        supportSessions(
+          store,
+          phone,
+          request.query,
+          new Date(),
+          readUserEmails,
+        ),
     );
     routes.get(
       admin.detail.url,
@@ -149,6 +158,7 @@ export function registerAdmin(
           request.query.page,
           new Date(),
           config?.glpiTicketUrl,
+          readUserEmails,
         )) ?? adminFailure(request, reply, "RESOURCE_NOT_FOUND"),
     );
     routes.post(
@@ -230,9 +240,16 @@ export function registerAdmin(
       async (request, reply) => {
         const period = reportPeriod(request.query);
         return period
-          ? messages(store, phone, request.query, period)
+          ? messages(store, phone, request.query, period, readUserEmails)
           : adminFailure(request, reply, "VALIDATION_FAILED");
       },
+    );
+    routes.get(
+      admin.messageContent.url,
+      { schema: admin.messageContent.schema },
+      async (request, reply) =>
+        (await messageContent(store, phone, request.params.id, new Date())) ??
+        adminFailure(request, reply, "RESOURCE_NOT_FOUND"),
     );
     routes.get(
       admin.submissions.url,

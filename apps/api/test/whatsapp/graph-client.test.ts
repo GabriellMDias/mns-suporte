@@ -164,6 +164,63 @@ it("uses the approved positional utility template when a closure is sent outside
   });
 });
 
+it("uses the public reply template only for a notice outside the window", async () => {
+  const fetchMessage = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      Response.json({ messages: [{ id: "wamid.followup" }] }),
+    );
+  const send = createWhatsAppGraphSender(phoneId, outboundConfig, fetchMessage);
+  const followup = {
+    ...payload,
+    requiredGlpiUserId: 37,
+    closure: {
+      ticketId: 123,
+      consentId: "c740e27e-a93b-4da4-a9a3-29e267b1dc04",
+      event: "followup",
+    },
+  } as const;
+  const followupNotice = { greeting: "tudo bem?", title: "Impressora" };
+  const notice = {
+    ...followup,
+    closure: { ...followup.closure, followupNotice },
+  };
+  const window = new Date(Date.now() + 60_000);
+  expect(isOutboundPayload(notice)).toBe(true);
+  expect(
+    isOutboundPayload({
+      ...notice,
+      closure: { ...notice.closure, event: "status" },
+    }),
+  ).toBe(false);
+  expect(await send(intent, followup, signal)).toEqual({ kind: "expired" });
+  expect(await send(intent, notice, signal, window)).toEqual({
+    kind: "expired",
+  });
+  expect(fetchMessage).not.toHaveBeenCalled();
+  expect(await send(intent, notice, signal)).toEqual({
+    kind: "accepted",
+    messageId: "wamid.followup",
+  });
+  expect(parseRequestBody(fetchMessage.mock.calls[0][1])).toMatchObject({
+    type: "template",
+    template: {
+      name: "mns_chamado_nova_resposta_v1",
+      language: { code: "pt_BR" },
+      components: [
+        {
+          type: "body",
+          parameters: [
+            { type: "text", text: "tudo bem?" },
+            { type: "text", text: "123" },
+            { type: "text", text: "Impressora" },
+          ],
+        },
+      ],
+    },
+  });
+});
+
 it("rejects malformed destinations and invalid interactive replies before they can queue", () => {
   expect(isOutboundPayload(payload)).toBe(true);
   expect(

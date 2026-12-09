@@ -75,6 +75,16 @@
       "Meaning": "Monotonic settings revision used for optimistic writes.",
       "Null meaning": "—",
       "Unit": "—"
+    },
+    {
+      "Column": "public_reply_template_enabled",
+      "PostgreSQL type": "boolean",
+      "Nullable": "no",
+      "Default": "false",
+      "Classification": "INTERNAL",
+      "Meaning": "Allows the approved public reply notification outside the WhatsApp service window.",
+      "Null meaning": "—",
+      "Unit": "—"
     }
   ],
   "constraints": [

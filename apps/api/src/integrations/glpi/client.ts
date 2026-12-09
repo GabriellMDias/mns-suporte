@@ -11,6 +11,8 @@ import {
   readDirectoryPage,
   readPhoneContact,
   readPhoneDirectoryPage,
+  readUserEmailCandidates,
+  userEmailsQuery,
 } from "./directory.js";
 import {
   closedTicketSearch,
@@ -566,6 +568,31 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
         .trim()
         .split(/\s+/u)[0]
         .match(/^[\p{L}][\p{L}\p{M}'’-]{0,59}$/u)?.[0];
+    },
+    async readUserEmails(this: void, userIds: readonly number[]) {
+      const emails = new Map<number, string>();
+      if (
+        !userIds.length ||
+        userIds.length > 25 ||
+        userIds.some((id) => !positiveId(id))
+      )
+        return emails;
+      const reply = await run(
+        { path: "search/User", query: userEmailsQuery(userIds) },
+        AbortSignal.timeout(3500),
+      );
+      if (reply.kind === "response" && [200, 206].includes(reply.status)) {
+        for (const [id, addresses] of readUserEmailCandidates(
+          reply.body,
+          userIds,
+        )) {
+          const email = addresses
+            .map(normalizeEmail)
+            .find((address) => address !== undefined);
+          if (email) emails.set(id, email);
+        }
+      }
+      return emails;
     },
     async findActiveUserByEmail(input: string) {
       const email = normalizeEmail(input);

@@ -46,6 +46,35 @@ function requestUrl(input: Parameters<typeof fetch>[0]): URL {
   return input;
 }
 
+it("reads e-mail addresses in one bounded directory search for the displayed users", async () => {
+  const fetchGlpi = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ session_token: "test-session" }))
+    .mockResolvedValueOnce(
+      page(3, [
+        row(37, ["invalid", "EMPLOYEE@example.test"]),
+        { "2": 48, "5": null },
+        row(49, "another@example.test"),
+      ]),
+    )
+    .mockResolvedValueOnce(glpiError("synthetic_failure", 503));
+  const client = createGlpiClient(config, fetchGlpi);
+
+  expect(await client.readUserEmails([37, 48, 50])).toEqual(
+    new Map([[37, userEmail]]),
+  );
+  const request = requestUrl(fetchGlpi.mock.calls[1][0]);
+  expect(request.pathname).toBe("/itsm/apirest.php/search/User");
+  expect(request.searchParams.get("forcedisplay[1]")).toBe("5");
+  expect(request.searchParams.get("criteria[0][searchtype]")).toBe("equals");
+  expect(request.searchParams.get("criteria[0][value]")).toBe("37");
+  expect(request.searchParams.get("criteria[1][link]")).toBe("OR");
+  expect(request.searchParams.get("criteria[1][value]")).toBe("48");
+  expect(request.searchParams.get("range")).toBe("0-2");
+  expect(await client.readUserEmails([37])).toEqual(new Map());
+  expect(fetchGlpi).toHaveBeenCalledTimes(3);
+});
+
 it("requires a unique exact match across the three GLPI phone fields", async () => {
   const fetchGlpi = vi.fn<typeof fetch>();
   const client = createGlpiClient(config, fetchGlpi);

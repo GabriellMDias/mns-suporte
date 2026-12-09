@@ -102,7 +102,7 @@
           "nullMeaning": "The activity watch is unscheduled or retired."
         },
         "notice_cursor": {
-          "description": "Last notified GLPI status, processed follow-up ID and observed closure time for the ticket activity watch.",
+          "description": "Last notified GLPI status, separate full-reply and template-notice follow-up positions, and observed closure time for the ticket activity watch.",
           "classification": "INTERNAL",
           "nullMeaning": "The legacy closure watch has no activity baseline yet."
         },

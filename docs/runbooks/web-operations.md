@@ -85,12 +85,21 @@ poll confirms processing is running. Provider evidence ages out after one day,
 and worker evidence older than five minutes becomes unavailable. A missing
 signal is unverified.
 
-Inbound transcript content follows the existing two-day processed-content
-window, and console access to outgoing message content is limited to two days.
-The existing deduplication records retain their original lifetimes. The API
-omits verification content, media identifiers, full phone numbers, and
-provider error bodies. It masks common credential and contact patterns in
-free text. Sessions retain steps and masked identifiers for 30 days of
+The session transcript has a two-day content window. In **Mensagens**, use
+**Ver conteúdo** to read the prepared text and option labels of any outbound
+operation, including public replies and ticket notices without a support
+session. Text remains available while the outbox record is retained, up to 90
+days after its dispatch deadline. For messages sent using a Meta template,
+the preview shows the prepared text recorded by MNS Suporte.
+
+**Atendimentos** and **Mensagens** show the full WhatsApp number when present
+in the retained conversation or delivery destination. The panel reads the
+current email from the GLPI account for the displayed user ID. If the
+provider supplies only an opaque identifier or GLPI has no readable email,
+the corresponding field may be unavailable. These details require an
+administrator session. The API omits verification inputs, media identifiers
+and provider error bodies, and masks common credential and contact patterns
+in free text. Sessions retain steps and the phone suffix for 30 days of
 inactivity. Admin audit events retain IDs, action and time for 180 days. Cookie
 digests expire after eight hours. The hourly bounded maintenance job prunes
 expired digests, inactive support sessions and old audit events.
@@ -113,12 +122,22 @@ existing formats and limits: up to five photos, audio files or PDFs of up to
 Use **Exportar JSON** to download a versioned, chronological copy of the
 retained conversation, draft and ticket submission outcomes. The export
 excludes verification inputs, contact identifiers from the structured session
-fields, and attachment files and references. Free text uses the same redaction
-as the console. If the session exceeds 1,000 messages or 100 submissions, the
+fields, and attachment files and references. Free text uses the redaction
+applied to the session transcript. If the session exceeds 1,000 messages or 100 submissions, the
 export keeps the most recent records and marks the corresponding list as
 truncated. Review the file before sharing it as support evidence.
 
 ## Operating settings and recovery
+
+Apply the additive `20261209180000_whatsapp_public_reply_template` migration
+before deploying the API with the public reply setting. In **Configurações**,
+choose **Modelo de resposta pública fora de 24 horas** and save. The selection
+starts disabled. When enabled, new eligible public replies outside the service
+window can send a template prompting the opted-in requester to reply. Check
+the notice in **Mensagens**. When the requester responds, the worker sends
+the retained public reply as text on the next eligible poll. Select
+**Desativado** to stop new template notifications, including pending ones at
+dispatch. The closure template continues to read `WHATSAPP_CLOSURE_TEMPLATE_NAME`.
 
 A contact override takes effect on the next eligible routing or ticket
 processing operation. Clearing it restores the environment default. Turning

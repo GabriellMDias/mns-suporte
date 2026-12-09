@@ -1,5 +1,113 @@
 [
   {
+    "id": "repository/docs/reliability/tracing",
+    "title": "Tracing",
+    "group": "Reliability",
+    "kind": "repository",
+    "heading": "Current implementation and accepted direction",
+    "anchor": "current-implementation-and-accepted-direction",
+    "text": "Current implementation and accepted direction\n[ADR-0010](../adr/0010-establish-observability-logging-tracing-metrics-and-error-reporting-strategy.md) selects OpenTelemetry, W3C Trace Context, and OTLP. The API [telemetry bootstrap](../../apps/api/src/telemetry.ts) registers HTTP/Fastify instrumentation before application composition, uses a configurable ratio sampler, and exports through an allowlisting wrapper. Without an OTLP endpoint spans are discarded. The exporter currently normalizes names to `http.request` and removes events/links; only its declared HTTP/protocol attributes survive export. Do not assume newly added semantic spans, links, or exception events will be retained without changing/testing that boundary.\nPrisma instrumentation is registered before application composition, and active trace/span IDs enter structured logs. The exporter normalizes Prisma spans to `db.operation` and strips SQL, bind values, events, links, and unallowlisted attributes. A Collector is preferred where justified, not mandatory; backend, tail sampling, deployed retention, and client instrumentation are separate decisions. This policy does not require a vendor or deployed collector.\n"
+  },
+  {
+    "id": "repository/docs/reliability/tracing",
+    "title": "Tracing",
+    "group": "Reliability",
+    "kind": "repository",
+    "heading": "Spans, names, and attributes",
+    "anchor": "spans-names-and-attributes",
+    "text": "Spans, names, and attributes\nA span represents meaningful work with stable name, timing, status, attributes, and causal relationship according to the standard. Typical boundaries are incoming requests, application operations, important database/provider calls, queue publication, and job execution. Root spans begin standalone work with no valid accepted upstream context. Avoid unrelated roots inside one logical operation, spans for trivial helpers, duplicate framework instrumentation, and redundant ORM internals.\nNames must be stable and low-cardinality: use an operation or route template, never resource IDs, personal data, raw dynamic URLs, user input, or error messages. Treat names and fields used in queries/dashboards as operational contracts. Prefer standard semantic conventions; add a consistent custom namespace only for actual domain concepts. Safe fields should be typed, bounded, meaningful, and necessary. Justified opaque actor/tenant/job IDs can aid investigation but remain classified and incur storage/search cost.\nNever intentionally attach restricted data. Bodies, bind values, rows, credentials, sensitive headers, and arbitrary objects are prohibited by default under redaction policy. Review automatic statement/exception capture; normalize, parameterize, sanitize, or disable unsafe SQL. Prefer safe peer/route and provider operation/result over payloads. Database spans should explain latency, lock waits, and failure without exposing values.\n"
+  },
+  {
+    "id": "repository/docs/reliability/tracing",
+    "title": "Tracing",
+    "group": "Reliability",
+    "kind": "repository",
+    "heading": "Context propagation and trust",
+    "anchor": "context-propagation-and-trust",
+    "text": "Context propagation and trust\nPropagation belongs in transport middleware, HTTP/RPC clients, queue adapters, workers, and integration infrastructure, not manual trace-ID parameters throughout business code. Continue valid supported upstream context only where the trust model permits it; otherwise start a new trace. Parse external headers defensively. Malformed context should not fail an application request unless its protocol specifically requires that behavior.\nTrace IDs/context are operational metadata, never proof of identity, authorization, tenant, or privileged routing. Accept only supported protocol fields; untrusted context must not inject arbitrary attributes or sensitive values. Actual principal propagation uses trusted application mechanisms.\nOutbound propagation should follow standards and provider support, not automatically send internal context to every third party. Browser cross-origin propagation needs explicit origin/header and privacy review. Trace boundaries and trust boundaries differ: crossing one does not authorize sharing all attributes.\nBaggage is not part of the default path. Introduce it only for an explicit distributed-context requirement, with deliberately allowlisted keys; values must be small, bounded, non-sensitive, and necessary across processes. It is not general context storage; do not put email, roles/permissions, tokens, user content, or full tenant metadata there. Most context should remain local. Restore/clear async context after execution; it must never leak across concurrent requests, jobs, threads, or tenants.\n"
+  },
+  {
+    "id": "repository/docs/reliability/tracing",
+    "title": "Tracing",
+    "group": "Reliability",
+    "kind": "repository",
+    "heading": "Asynchronous causality and trace links",
+    "anchor": "asynchronous-causality-and-trace-links",
+    "text": "Asynchronous causality and trace links\nUse parent-child relationships for actual nested work and links where multiple parents, delayed execution, fan-in, fan-out, or independent stages make a tree misleading. Queue telemetry should separate waiting delay from execution time where supported and identify safe message type, consumer, and attempt. Scheduled work without a causal parent starts a new trace.\nImmediate retries may remain child spans; delayed attempts may use new linked traces with stable job/event/workflow IDs. Make retry attempts/reasons distinguishable. Duplicate deliveries are independent executions and need not share one trace. Long workflows lasting hours/days should use stages, links, and workflow IDs rather than an unbounded trace. Large batches/fan-out should use counts and selective significant/failed item spans rather than thousands of IDs or descendants.\nThe current exporter removes links; implementing these semantics requires explicit export-boundary changes and tests, not merely adding link calls.\n"
+  },
+  {
+    "id": "repository/docs/reliability/tracing",
+    "title": "Tracing",
+    "group": "Reliability",
+    "kind": "repository",
+    "heading": "Outcomes and cross-signal correlation",
+    "anchor": "outcomes-and-cross-signal-correlation",
+    "text": "Outcomes and cross-signal correlation\nSpan status follows operational semantics. Expected domain rejection or inbound `4xx` is not automatically an infrastructure error; an unexpected outbound `401` may be a credential/configuration failure. Record a bounded result/error code when useful. Associate unexpected failures with the responsible operation; do not repeat exception events on every ancestor unless distinct operations failed.\nA failed attempt can remain an error child of a successful parent after retry. Preserve meaningful partial failures, timeout distinctions, cancellation, fallback, and circuit-breaker states where applicable. Do not hide degradation simply because eventual completion succeeded.\nLogs and error reports should inherit active trace/span correlation centrally where practical. Span events explain one execution; independent searchable semantic events may belong in logs. Do not duplicate both automatically. Metrics answer frequency/distribution questions, not the cause of one trace. Sampled tracing is never the sole required audit/security record.\n"
+  },
+  {
+    "id": "repository/docs/reliability/tracing",
+    "title": "Tracing",
+    "group": "Reliability",
+    "kind": "repository",
+    "heading": "Sampling and volume",
+    "anchor": "sampling-and-volume",
+    "text": "Sampling and volume\nSampling must preserve useful coverage while bounding CPU, memory, network, storage, and cost. Head sampling is cheaper/early but cannot know the final outcome; tail sampling can prioritize errors/slow traces but needs more infrastructure. Propagate sampling decisions as required by the standard. Keep strategy transparent: an ID in a log may have no exported trace due to sampling, not necessarily broken instrumentation.\nPrioritize unexpected errors, important slow executions, and rare high-value operations where supported. Thresholds/rates depend on actual service expectations and traffic; do not invent a universal production percentage. Dynamic/incident changes must be bounded and understandable, not a global unsampling switch for one local issue. Development/tests may sample more while keeping the same redaction rules and isolated exporters.\nBound attributes, lengths, events, links, and spans per trace. Do not emit one event per row/item/loop iteration in large workloads; use safe summaries or justified child spans. Truncation is not privacy protection. Routine health probes, metric scrapes, and low-value static/polling routes should generally be excluded or heavily sampled without hiding critical behavior. Startup/shutdown and migrations normally need logs/metrics first; trace only meaningful diagnostic work. Low-level DNS/filesystem/cache spans need demonstrable value rather than automatic maximum detail.\n"
+  },
+  {
+    "id": "repository/docs/reliability/tracing",
+    "title": "Tracing",
+    "group": "Reliability",
+    "kind": "repository",
+    "heading": "Export reliability and clients",
+    "anchor": "export-reliability-and-clients",
+    "text": "Export reliability and clients\nExporter/collector outages must normally degrade safely without failing business operations. Use bounded buffering, timeouts, dropping behavior, and safe rate-limited diagnostics for export failures, dropped spans, or saturation. Avoid recursive telemetry storms. [Retention](../security/data-retention.md) and [production access](../security/production-access.md) apply to traces and third-party processors.\nBrowser/mobile/desktop tracing is requirement-driven, with privacy and cross-origin safety; mobile also requires battery/network/offline consideration. Local paths, usernames, machine identifiers, and sensitive input are not default trace data. Do not introduce client tracing just to match the server implementation.\n"
+  },
+  {
+    "id": "repository/docs/reliability/tracing",
+    "title": "Tracing",
+    "group": "Reliability",
+    "kind": "repository",
+    "heading": "Tests and change checklist",
+    "anchor": "tests-and-change-checklist",
+    "text": "Tests and change checklist\nTest important propagation across boundaries, malformed external context, async isolation/cleanup, redaction and final exporter output, safe failure behavior, and meaningful causal relationships using in-memory/test exporters. Do not require production infrastructure or assert every automatic span.\nBefore a manual span/attribute, identify causal value, existing instrumentation, name/standard convention, parent/link relation, permitted fields, trust-boundary propagation, volume, duplicate risk, and tests. For async work, include delay, multiple parents, retries/duplicates, IDs, and context lifetime. Before changing sampling, evaluate traffic, retained error/slow/rare evidence, bias, cost, dropped telemetry, and how results will be reviewed. Preserve current source/export limitations explicitly until implementation satisfies the intended policy.\n"
+  },
+  {
+    "id": "repository/docs/runbooks/AGENTS",
+    "title": "Runbook Instructions",
+    "group": "Runbooks",
+    "kind": "repository",
+    "heading": "Runbook Instructions",
+    "anchor": "runbook-instructions",
+    "text": "Runbook Instructions\nConsult the [index](README.md), [authoring policy](authoring.md), and [template](template.md).\nDocument real operational conditions only. Do not invent provider commands, organizational roles, or runnable procedures before they exist.\nInclude applicability, required access, verifiable preconditions, bounded actions, postcondition verification, and stop/escalation conditions.\nFollow [production-access policy](../security/production-access.md). A runbook grants no additional authority; verify delegated authorization before privileged or destructive actions.\nPreserve recovery and unknown-outcome semantics. Do not equate command success with recovery or retry an uncertain state-changing operation blindly.\n"
+  },
+  {
+    "id": "repository/docs/runbooks/authoring",
+    "title": "Authoring and Using Runbooks",
+    "group": "Runbooks",
+    "kind": "repository",
+    "heading": "Authoring and Using Runbooks",
+    "anchor": "authoring-and-using-runbooks",
+    "text": "Authoring and Using Runbooks\nUse the [index](README.md) and [template](template.md). Runbooks are current, repeatable operational procedures for authorized operators, not architecture explanations, ADRs, incident histories, or speculative troubleshooting notes.\n"
+  },
+  {
+    "id": "repository/docs/runbooks/authoring",
+    "title": "Authoring and Using Runbooks",
+    "group": "Runbooks",
+    "kind": "repository",
+    "heading": "Applicability, scope, and ownership",
+    "anchor": "applicability-scope-and-ownership",
+    "text": "Applicability, scope, and ownership\nCreate a runbook for a real runtime, dependency, workflow, or recurring incident when response is non-obvious, risky, time-sensitive, or dependent on individual knowledge. Do not create hypothetical systems, commands, organizational roles, or empty index entries.\nHandle one coherent condition or procedure per runbook. Use a descriptive English filename such as `<condition-or-operation>.md`; avoid generic collections of unrelated production problems. Use concrete symptom, service, dependency, error-code, alert, and operation terminology so the procedure is searchable.\nEvery runbook should have an identifiable owner, even across several systems. The owner maintains commands, links, permissions, safety assumptions, and recovery behavior. An active runbook represents an implemented operation in its stated environment. A deprecated one should identify its reason and replacement where relevant. Remove obsolete procedures when they no longer provide value; Git preserves history. Add lifecycle complexity only when needed.\n"
+  },
+  {
+    "id": "repository/docs/runbooks/authoring",
+    "title": "Authoring and Using Runbooks",
+    "group": "Runbooks",
+    "kind": "repository",
+    "heading": "Required procedure information",
+    "anchor": "required-procedure-information",
+    "text": "Required procedure information\nFollow the template with sections that justify their operational value:\nSection\nWhat the operator needs\nPurpose and trigger\nThe specific condition, request, alert, or error that makes the procedure applicable\nSymptoms and non-applicability\nObservable evidence and cases where the procedure should not be used\nImpact\nAffected capabilities, scope, urgency, and data/security risk\nPreconditions and access\nObservable checks, target environment, required capabilities, and safety conditions\nDiagnosis\nOrdered low-risk inspection, expected output, and evidence-based branches\nMitigation/procedure\nBounded actions, consequences, warnings, and temporary measures\nVerification\nEvidence of the intended service, security, or data state\nRollback/recovery\nReversal prerequisites or a real forward-recovery path\nEscalation\nStop conditions and an actual owner or escalation target when one exists\nPreconditions must be verifiable; assumptions describe environmental expectations and should be explicit when their violation changes safety. Check applicability, environment, access, current procedure state, and preconditions before execution. Do not skip safety conditions merely to work faster.\n"
+  },
+  {
     "id": "repository/docs/runbooks/authoring",
     "title": "Authoring and Using Runbooks",
     "group": "Runbooks",
@@ -303,7 +411,7 @@
     "kind": "repository",
     "heading": "Metric definitions and retention",
     "anchor": "metric-definitions-and-retention",
-    "text": "Metric definitions and retention\nTimes and date windows use `America/Sao_Paulo`. The end date includes the full\nlocal day. Interactive period queries accept at most 92 calendar days.\nA support session starts when the bot routes the first eligible input for an\nidentity scope or when the previous session has been idle for 30 minutes.\nRecord the session, step, reply correlation and associated ticket submission\nwithin the existing processing transactions. Count one session per ID and\ndistinct identified GLPI users whose sessions began during the period.\nCount distinct tickets opened by instrumented GLPI submission confirmations.\nExisting ticket updates do not establish the creation date. Older history\nretains its original metadata and is not converted into sessions.\nDelivery rate uses the outbound creation cohort and the confirmed outcomes\ndelivered, read and failed. A delivered or read message counts once. Report\ninbound volume from accepted webhooks and outbound volume from intents with at\nleast one attempt. Count failed, uncertain and expired outbound states against\ntheir intent creation day. Queue totals show retained operational records\nregardless of the dashboard period.\nPostgreSQL is checked with a bounded read. WhatsApp, GLPI and SMTP report\navailability from recent observed requests. A successful SMTP relay submission\nestablishes relay acceptance. Worker health reflects local polling, and an idle\npoll confirms processing is running. Provider evidence ages out after one day,\nand worker evidence older than five minutes becomes unavailable. A missing\nsignal is unverified.\nInbound transcript content follows the existing two-day processed-content\nwindow, and console access to outgoing message content is limited to two days.\nThe existing deduplication records retain their original lifetimes. The API\nomits verification content, media identifiers, full phone numbers, and\nprovider error bodies. It masks common credential and contact patterns in\nfree text. Sessions retain steps and masked identifiers for 30 days of\ninactivity. Admin audit events retain IDs, action and time for 180 days. Cookie\ndigests expire after eight hours. The hourly bounded maintenance job prunes\nexpired digests, inactive support sessions and old audit events.\n"
+    "text": "Metric definitions and retention\nTimes and date windows use `America/Sao_Paulo`. The end date includes the full\nlocal day. Interactive period queries accept at most 92 calendar days.\nA support session starts when the bot routes the first eligible input for an\nidentity scope or when the previous session has been idle for 30 minutes.\nRecord the session, step, reply correlation and associated ticket submission\nwithin the existing processing transactions. Count one session per ID and\ndistinct identified GLPI users whose sessions began during the period.\nCount distinct tickets opened by instrumented GLPI submission confirmations.\nExisting ticket updates do not establish the creation date. Older history\nretains its original metadata and is not converted into sessions.\nDelivery rate uses the outbound creation cohort and the confirmed outcomes\ndelivered, read and failed. A delivered or read message counts once. Report\ninbound volume from accepted webhooks and outbound volume from intents with at\nleast one attempt. Count failed, uncertain and expired outbound states against\ntheir intent creation day. Queue totals show retained operational records\nregardless of the dashboard period.\nPostgreSQL is checked with a bounded read. WhatsApp, GLPI and SMTP report\navailability from recent observed requests. A successful SMTP relay submission\nestablishes relay acceptance. Worker health reflects local polling, and an idle\npoll confirms processing is running. Provider evidence ages out after one day,\nand worker evidence older than five minutes becomes unavailable. A missing\nsignal is unverified.\nThe session transcript has a two-day content window. In **Mensagens**, use\n**Ver conteúdo** to read the prepared text and option labels of any outbound\noperation, including public replies and ticket notices without a support\nsession. Text remains available while the outbox record is retained, up to 90\ndays after its dispatch deadline. For messages sent using a Meta template,\nthe preview shows the prepared text recorded by MNS Suporte.\n**Atendimentos** and **Mensagens** show the full WhatsApp number when present\nin the retained conversation or delivery destination. The panel reads the\ncurrent email from the GLPI account for the displayed user ID. If the\nprovider supplies only an opaque identifier or GLPI has no readable email,\nthe corresponding field may be unavailable. These details require an\nadministrator session. The API omits verification inputs, media identifiers\nand provider error bodies, and masks common credential and contact patterns\nin free text. Sessions retain steps and the phone suffix for 30 days of\ninactivity. Admin audit events retain IDs, action and time for 180 days. Cookie\ndigests expire after eight hours. The hourly bounded maintenance job prunes\nexpired digests, inactive support sessions and old audit events.\n"
   },
   {
     "id": "repository/docs/runbooks/web-operations",
@@ -312,7 +420,7 @@
     "kind": "repository",
     "heading": "Attachment recovery and support exports",
     "anchor": "attachment-recovery-and-support-exports",
-    "text": "Attachment recovery and support exports\nIn **Atendimentos**, select the relevant session. Use **Baixar anexo** on an\nincoming document, image or audio message to fetch the original bytes from\nWhatsApp. This works even if the file was never sent to GLPI, provided the\nmessage reference is still within two days of processing and Meta still serves\nthe file. The panel supports WhatsApp documents up to 100 MB, common WhatsApp\naudio up to 16 MB, and JPEG or PNG images. If needed, attach the downloaded file\nmanually to the intended ticket in GLPI.\nThe bot keeps supported media sent during an open draft, including while it\nwaits for the title or description. Automatic GLPI submission accepts the\nexisting formats and limits: up to five photos, audio files or PDFs of up to\n10 MB each. Confirmation still starts GLPI submission.\nUse **Exportar JSON** to download a versioned, chronological copy of the\nretained conversation, draft and ticket submission outcomes. The export\nexcludes verification inputs, contact identifiers from the structured session\nfields, and attachment files and references. Free text uses the same redaction\nas the console. If the session exceeds 1,000 messages or 100 submissions, the\nexport keeps the most recent records and marks the corresponding list as\ntruncated. Review the file before sharing it as support evidence.\n"
+    "text": "Attachment recovery and support exports\nIn **Atendimentos**, select the relevant session. Use **Baixar anexo** on an\nincoming document, image or audio message to fetch the original bytes from\nWhatsApp. This works even if the file was never sent to GLPI, provided the\nmessage reference is still within two days of processing and Meta still serves\nthe file. The panel supports WhatsApp documents up to 100 MB, common WhatsApp\naudio up to 16 MB, and JPEG or PNG images. If needed, attach the downloaded file\nmanually to the intended ticket in GLPI.\nThe bot keeps supported media sent during an open draft, including while it\nwaits for the title or description. Automatic GLPI submission accepts the\nexisting formats and limits: up to five photos, audio files or PDFs of up to\n10 MB each. Confirmation still starts GLPI submission.\nUse **Exportar JSON** to download a versioned, chronological copy of the\nretained conversation, draft and ticket submission outcomes. The export\nexcludes verification inputs, contact identifiers from the structured session\nfields, and attachment files and references. Free text uses the redaction\napplied to the session transcript. If the session exceeds 1,000 messages or 100 submissions, the\nexport keeps the most recent records and marks the corresponding list as\ntruncated. Review the file before sharing it as support evidence.\n"
   },
   {
     "id": "repository/docs/runbooks/web-operations",
@@ -321,7 +429,7 @@
     "kind": "repository",
     "heading": "Operating settings and recovery",
     "anchor": "operating-settings-and-recovery",
-    "text": "Operating settings and recovery\nA contact override takes effect on the next eligible routing or ticket\nprocessing operation. Clearing it restores the environment default. Turning\noff new intake leaves current drafts and pending submissions usable. Turning\noff new suggestions leaves a suggestion already offered usable. The default\nenables intake and suggestions. The default currency is BRL and the budget\nstarts unset. The budget is informational. Settings writes use a revision\ncheck and price versions are immutable, with a local effective date.\nEstimate delivery charges from signed Meta PMP classification and the first\nrecorded delivery evidence. Unknown classifications and missing rates remain\nvisible. The calculator uses decimal amounts and Brazil recipient evidence\nfrom the provider. Single-rate estimates omit account-specific discounts,\ntaxes, volume tiers and international charges without an applicable rate.\nProjections and averages require priced coverage. Historic delivery status\nwithout pricing is classified as unknown.\nFor an uncertain ticket creation, enter the existing ticket number in the\nmessage monitor. The API confirms the requester and exact original draft marker\nin GLPI before committing an audited link. The operation creates no GLPI ticket,\nschedules no data transfer and sends no outbound notice. If the result is lost,\nreload the submission and inspect the mapped ticket. Existing attachments and\nunconfirmed outcomes remain visible. Reconciling a message remains dependent\non signed Meta evidence. For other outcomes, use the manual procedures in the\n[current runbook](v1-deployment.md).\n"
+    "text": "Operating settings and recovery\nApply the additive `20261209180000_whatsapp_public_reply_template` migration\nbefore deploying the API with the public reply setting. In **Configurações**,\nchoose **Modelo de resposta pública fora de 24 horas** and save. The selection\nstarts disabled. When enabled, new eligible public replies outside the service\nwindow can send a template prompting the opted-in requester to reply. Check\nthe notice in **Mensagens**. When the requester responds, the worker sends\nthe retained public reply as text on the next eligible poll. Select\n**Desativado** to stop new template notifications, including pending ones at\ndispatch. The closure template continues to read `WHATSAPP_CLOSURE_TEMPLATE_NAME`.\nA contact override takes effect on the next eligible routing or ticket\nprocessing operation. Clearing it restores the environment default. Turning\noff new intake leaves current drafts and pending submissions usable. Turning\noff new suggestions leaves a suggestion already offered usable. The default\nenables intake and suggestions. The default currency is BRL and the budget\nstarts unset. The budget is informational. Settings writes use a revision\ncheck and price versions are immutable, with a local effective date.\nEstimate delivery charges from signed Meta PMP classification and the first\nrecorded delivery evidence. Unknown classifications and missing rates remain\nvisible. The calculator uses decimal amounts and Brazil recipient evidence\nfrom the provider. Single-rate estimates omit account-specific discounts,\ntaxes, volume tiers and international charges without an applicable rate.\nProjections and averages require priced coverage. Historic delivery status\nwithout pricing is classified as unknown.\nFor an uncertain ticket creation, enter the existing ticket number in the\nmessage monitor. The API confirms the requester and exact original draft marker\nin GLPI before committing an audited link. The operation creates no GLPI ticket,\nschedules no data transfer and sends no outbound notice. If the result is lost,\nreload the submission and inspect the mapped ticket. Existing attachments and\nunconfirmed outcomes remain visible. Reconciling a message remains dependent\non signed Meta evidence. For other outcomes, use the manual procedures in the\n[current runbook](v1-deployment.md).\n"
   },
   {
     "id": "repository/docs/runbooks/web-operations",
@@ -790,131 +898,5 @@
     "heading": "Post-incident review",
     "anchor": "post-incident-review",
     "text": "Post-incident review\nSignificant incidents need a durable proportional review of impact/timeline, detection, cause/contributors, response/recovery, what worked, friction, and where luck limited harm. Avoid blame and simplistic “human error” conclusions: identify why unsafe action was possible, detection delayed, and recovery hard. Blameless review still requires accountable owners and corrections.\nPrioritize concrete actions by recurrence risk, impact reduction, and effort. Prefer tests, schema constraints, safer defaults/permissions, CI checks, bounded repair tools, better alerts, and tested recovery over reminders or many low-value tasks. Confirmed software defects should receive meaningful regression tests whenever practical. Add targeted safe telemetry rather than dumping payloads after an investigation gap.\nIncident histories may live in the incident system; durable policy, tests, tooling, runbooks, and significant ADR decisions belong in the repository. Update recurring-response runbooks only for real repeatable conditions. Track temporary mitigation removal, detection gaps, access/redaction/retention improvements, and completion ownership.\nIncident metrics may assess detection, containment, recovery, and recurrence, but must define ambiguous terms such as MTTR and not rank individuals simplistically. Averages hide distributions; incident count alone ignores severity. Exercise relevant response through safe tabletop scenarios, synthetic security cases, restore/rotation drills, or controlled failure injection as maturity permits. Untested recovery capabilities must not be assumed reliable.\n"
-  },
-  {
-    "id": "repository/docs/security/incident-response",
-    "title": "Incident Response",
-    "group": "Security",
-    "kind": "repository",
-    "heading": "Incident response checklist",
-    "anchor": "incident-response-checklist",
-    "text": "Incident response checklist\nAt declaration, identify owner, impact/time/environment, scope/severity, security/data risk, current trend, safe containment, evidence, relevant changes, and communication audience. For security, include affected identity/credential/boundary, continuing access/persistence, revocation and verification. For data, include affected subjects/copies, safe writes, restore/reconciliation and obligations. For reliability, include user capability, dependencies, release compatibility, backlog, and recovery evidence.\nBefore closure, verify service/security/data recovery, temporary-access handling, evidence retention, communication, and owned mitigation/corrective follow-up. Significant lessons must update their canonical policy or implementation rather than remaining only in incident prose.\n"
-  },
-  {
-    "id": "repository/docs/security/production-access",
-    "title": "Production Access",
-    "group": "Security",
-    "kind": "repository",
-    "heading": "Production Access",
-    "anchor": "production-access",
-    "text": "Production Access\nThis policy owns privileged operational access. [Authentication](authentication.md), [authorization](authorization.md), [secrets](secrets-management.md), and [classification](data-classification.md) supply the underlying controls. [Incident response](incident-response.md) and [runbooks](../runbooks/README.md) do not expand anyone's authority.\n"
-  },
-  {
-    "id": "repository/docs/security/production-access",
-    "title": "Production Access",
-    "group": "Security",
-    "kind": "repository",
-    "heading": "Scope and current availability",
-    "anchor": "scope-and-current-availability",
-    "text": "Scope and current availability\nProduction is a separate trust boundary from local development, CI, tests, staging, and previews. Routine development and maintenance should work through local/synthetic environments and sanitized observability without broad production access. Human access requires an operational purpose and the minimum capability for the necessary time.\nProvider IAM, concrete operational roles, just-in-time access, approval/break-glass workflows, bastions/private networking, device trust, and session recording remain deployment-specific decisions. [ADR-0011](../adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy.md) governs accepted CI/supply-chain direction; it does not mean production access tooling is deployed. Do not invent provider commands or begin deployment work to complete this policy.\n"
-  },
-  {
-    "id": "repository/docs/security/production-access",
-    "title": "Production Access",
-    "group": "Security",
-    "kind": "repository",
-    "heading": "Identities, privilege, and access request",
-    "anchor": "identities-privilege-and-access-request",
-    "text": "Identities, privilege, and access request\nUse attributable identities and distinguish humans from service, CI, and deployment actors. Shared human accounts and borrowing an automation identity undermine audit/revocation and should be avoided. Match authentication strength and any recent/step-up requirement to risk. Named cloud-console access must use narrow roles; provider root/owner accounts are break-glass capabilities, not routine accounts.\nSeparate observation, data read/write, deployment, infrastructure, IAM/security administration, and secret administration where practical. An actor who grants privileges need not hold every resource permission. Deploying must not imply viewing raw credentials. Prefer delegated use, workload identity, temporary credentials, or controlled tooling over secret disclosure. Scope by system, resource, operation, environment, time, and classification; add region/tenant scope only where needed.\nAn access request should identify actor, task/reason, target environment/resource, minimum capability, duration, related incident/work item, data classification, and whether safer telemetry/read-only tools suffice. Temporary access should expire automatically where supported; standing privilege needs operational justification, narrow scope, and review. Bounded sessions/idle timeouts reduce unattended access risk; concurrency/device/session-recording controls are requirement-driven, not mandated products.\n"
-  },
-  {
-    "id": "repository/docs/security/production-access",
-    "title": "Production Access",
-    "group": "Security",
-    "kind": "repository",
-    "heading": "Approval",
-    "anchor": "approval",
-    "text": "Approval\nHigher-risk capabilities may require stronger approval according to privilege, destructiveness, classification, and urgency. Read-only diagnostics and unrestricted administration do not need identical workflows. Avoid unrestricted self-approval for high-risk access where separation is practical; small teams may combine requester/approver/responder with compensating auditability, time limits, and controls.\nHonor explicit delegated authority and the actual operational approval mechanism. A runbook, repository access, or technical ability is not authorization. Security-sensitive access must fail closed if permission cannot be established; access-system outage does not justify an implicit bypass.\n"
-  },
-  {
-    "id": "repository/docs/security/production-access",
-    "title": "Production Access",
-    "group": "Security",
-    "kind": "repository",
-    "heading": "Break-glass access",
-    "anchor": "break-glass-access",
-    "text": "Break-glass access\nUse break-glass only for genuine emergencies when normal mechanisms are unavailable or insufficient. Additional normal workflow steps are not an emergency. Protect emergency identities/credentials according to the selected architecture and [secrets policy](secrets-management.md); ordinary notes, chat, Git, or unapproved stores are not acceptable credential locations.\nGrant only necessary privilege, make use visible promptly to appropriate operators where practical, preserve attribution/audit, limit duration, revoke afterward, and review every use. Record why it was needed, why normal access failed, scope/owner, affected credentials, notifications, and improvements. Offline emergency access requires an explicit strongly controlled design; do not fabricate one in an incident.\n"
-  },
-  {
-    "id": "repository/docs/security/production-access",
-    "title": "Production Access",
-    "group": "Security",
-    "kind": "repository",
-    "heading": "Investigation and operational tools",
-    "anchor": "investigation-and-operational-tools",
-    "text": "Investigation and operational tools\nPrefer metrics, logs, traces, error reports, safe diagnostics, and scoped read-only inspection before shells, writes, secret reveal, or administrators. Read-only still exposes confidential data and can exhaust CPU, memory, I/O, locks, or connections. Query tooling should enforce bounded results/timeouts, safe exports, and appropriate audit. Masked/field-limited views can reduce exposure; masking does not automatically declassify data. Sensitive search inputs must not be logged indiscriminately.\nPurpose-built tools should expose only required capabilities, such as safe status inspection or a bounded repair. Admin APIs require strong authentication, authorization, validation, bounds, and audit even on internal networks. Internal placement is defense in depth, not authority. Prefer reviewed repository-controlled infrastructure/configuration and deployment automation where they exist. Emergency manual changes must be reconciled back into the repository afterward.\nShell/container/filesystem access can expose mounted credentials, private data, and network capabilities; do not enable SSH out of habit or make it the first debugging step. Remote debuggers can pause or mutate production and expose memory; require explicit operational justification. Profilers need low-overhead design and access control. Memory/core dumps are highly sensitive artifacts and need reviewed, restricted handling.\n"
-  },
-  {
-    "id": "repository/docs/security/production-access",
-    "title": "Production Access",
-    "group": "Security",
-    "kind": "repository",
-    "heading": "Manual data changes",
-    "anchor": "manual-data-changes",
-    "text": "Manual data changes\nDirect production writes bypass validation, domain rules, authorization, audit, and delivery behavior. Prefer application-aware admin operations, reviewed repair scripts, controlled migrations, or reconciliation. Separate runtime, migration, human-read, and administrative database identities; elevated migration credentials must not become normal runtime credentials.\nA repair must identify the violated invariant, affected records, desired canonical state, why ordinary workflow is insufficient, required side effects, concurrency handling, idempotency, verification, failure handling, and real rollback or forward recovery. Significant/reusable scripts should live in the repository for review/testing; retain the exact significant one-off procedure in an appropriate script, incident record, migration, or runbook. Repair tooling must not become a permanent unrestricted admin interface.\n"
-  },
-  {
-    "id": "repository/docs/security/production-access",
-    "title": "Production Access",
-    "group": "Security",
-    "kind": "repository",
-    "heading": "Destructive operations",
-    "anchor": "destructive-operations",
-    "text": "Destructive operations\nDeletes, drops, truncation, queue purges, broad revocation, signing-key changes, and restores need authorization/confirmation proportionate to their concrete risk. Confirmation does not replace permission or review. Make the environment obvious and require explicit production selection; production must never be an implicit destructive-tooling default. Prefer read-only, dry-run, non-production, and bounded scope where practical.\nMeaningful dry runs should show affected scope, planned changes, and validation errors without mutation, but cannot guarantee unchanged concurrent state at execution. Batch operations need bounds, progress, pause/resume where supported, failure handling, and safe retry. Resolve uncertain outcomes by inspecting state. Verify actual final conditions and document when rollback is impossible or unsafe, with a forward-recovery path.\nBackups, replicas, analytics, search, caches, and queues remain production data. Restore can overwrite state and requires explicit authorization, compatibility checks, and [retention/deletion reconciliation](data-retention.md#backups-restore-and-deletion-replay). Avoid backup downloads to personal machines. Message replay must account for duplicates, stale data, current authorization, idempotency, and provider effects; blindly releasing a backlog can cause another incident.\n"
-  },
-  {
-    "id": "repository/docs/security/production-access",
-    "title": "Production Access",
-    "group": "Security",
-    "kind": "repository",
-    "heading": "Data extraction, support, and AI-executed production changes",
-    "anchor": "data-extraction-support-and-ai-executed-production-changes",
-    "text": "Data extraction, support, and AI-executed production changes\nSupport should use specialized limited capabilities, not general database/secret access. Impersonation must retain the real/effective actor, reason, duration, and audit record. Configuration and feature-flag changes are production mutations; security, billing, deletion, or critical-workflow flags may need stronger controls.\nAuthorize exports explicitly and minimize secure storage/delivery. Production dumps are not default local-development inputs. Screenshots, query results, diagnostic bundles, crash dumps, clipboard, chat, issues, and AI prompts create copies: use safe references or sanitized/synthetic representations. Any unavoidable local artifact needs limited scope, controlled storage, and explicit deletion under [retention policy](data-retention.md).\nAI access requires explicit delegated capability, least privilege, sanitized data, and attributable action where supported. Preserve human principal, agent identity, delegation, and operation. Correct code generation does not grant autonomous production write authority or a broad long-lived credential. Mutations require the same review, scope, preconditions, side-effect, retry, recovery, verification, and audit controls as human actions. Destructive actions require appropriate explicit human authorization under actual tooling; ambiguous context is not approval. Prefer integrations that keep raw secrets outside agent context.\nAutomation may act within explicitly authorized bounds when preconditions, safe failure behavior, and audit exist. It reduces repetitive risk rather than bypassing controls. Do not infer that temporary access should be removed solely because one command ended; follow its explicit grant/expiration lifecycle.\n"
-  },
-  {
-    "id": "repository/docs/security/production-access",
-    "title": "Production Access",
-    "group": "Security",
-    "kind": "repository",
-    "heading": "Audit, revocation, and incident handling",
-    "anchor": "audit-revocation-and-incident-handling",
-    "text": "Audit, revocation, and incident handling\nRecord who did what, to which resource, when, through which capability, and with what outcome without secrets. Audit access requests/approvals/grants/expiry/revocation and break-glass where supported. Significant manual changes should link to an appropriate incident, work item, change record, or PR. Audit integrity/retention must not depend on sampled debug logs. Session recordings themselves need classification, access, and retention controls.\nAccess must follow joiner/mover/leaver responsibilities, and support prompt revocation for compromise or role changes where practical. Groups should represent real duties; temporary groups should expire. Review whether standing permissions remain needed, not merely whether once approved. Monitor failed privileged access or unexpected escalation proportionately; routine authorized reads/accidental denials need not notify everyone.\nIncident urgency may justify scoped temporary elevation and shortened normal timing, but preserves identity, auditability, safety, and post-change reconciliation. [Incident response](incident-response.md) governs suspected misuse, evidence, session/credential revocation, and recovery. Emergency privileges and temporary artifacts must not become permanent through neglect.\n"
-  },
-  {
-    "id": "repository/docs/security/production-access",
-    "title": "Production Access",
-    "group": "Security",
-    "kind": "repository",
-    "heading": "Review checklist",
-    "anchor": "review-checklist",
-    "text": "Review checklist\nFor a role/tool/procedure, document real responsibility, owner, permitted/prohibited actions, scope/classification, human or machine identity, standing-versus-temporary justification, audit, expiration/revocation, and available safer paths. For production mutations, include preview, concurrency, side effects, idempotency, recovery, and verification. Add real provider-specific instructions only once infrastructure exists; policies and examples must never be mistaken for implemented access mechanisms.\n"
-  },
-  {
-    "id": "repository/docs/security/secrets-management",
-    "title": "Secrets Management",
-    "group": "Security",
-    "kind": "repository",
-    "heading": "Secrets Management",
-    "anchor": "secrets-management",
-    "text": "Secrets Management\nSecrets grant capabilities and are `RESTRICTED`, not ordinary configuration. This policy owns their creation, storage, delivery, rotation, revocation, and removal. [Classification](data-classification.md), [redaction](telemetry-redaction.md), [authentication](authentication.md), and [production access](production-access.md) govern related controls.\n"
-  },
-  {
-    "id": "repository/docs/security/secrets-management",
-    "title": "Secrets Management",
-    "group": "Security",
-    "kind": "repository",
-    "heading": "Current implementation and scope",
-    "anchor": "current-implementation-and-scope",
-    "text": "Current implementation and scope\nCanonical configuration schemas and generated metadata exist under [configuration policy](../architecture/configuration.md) and [ADR-0007](../adr/0007-establish-api-contract-openapi-sdk-and-configuration-schema-strategy.md). [Setup](../setup.md) documents current local environment loading. [ADR-0011](../adr/0011-establish-continuous-integration-dependency-automation-and-supply-chain-security-strategy.md), [CI policy](../architecture/continuous-integration.md), and [validation](../validation.md) identify configured secret-scanning checks and their availability.\nA production secret-management platform and deployment integrations are not selected. Requirements below govern future implementation without creating a production procedure or authorizing access. Do not describe current configuration generation or CI scanning as merely hypothetical, or claim that artifact/history scanning is complete without evidence.\n"
   }
 ]

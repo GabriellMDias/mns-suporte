@@ -18,6 +18,12 @@ test("downloads a retained attachment and exports the selected support session",
     ticketId: 121,
     hasIssue: false,
   };
+  const contact = {
+    userId: 37,
+    phone: "0100",
+    phoneNumber: "5511990000100",
+    email: "employee@example.test",
+  };
   const message = {
     at,
     direction: "inbound",
@@ -45,13 +51,13 @@ test("downloads a retained attachment and exports the selected support session",
   );
   await page.route("**/api/admin/support-sessions?*", (route) =>
     route.fulfill({
-      json: { items: [{ ...session, userId: 37, phone: "0100" }], next: false },
+      json: { items: [{ ...session, ...contact }], next: false },
     }),
   );
   await page.route("**/api/admin/support-sessions/" + id + "?*", (route) =>
     route.fulfill({
       json: {
-        session: { ...session, userId: 37, phone: "0100" },
+        session: { ...session, ...contact },
         draft: null,
         submissions: [],
         messages: {
@@ -88,6 +94,11 @@ test("downloads a retained attachment and exports the selected support session",
   await expect(page.getByRole("button", { name: "Baixar anexo" })).toHaveCount(
     1,
   );
+
+  await expect(page.getByText(contact.email)).toHaveCount(2);
+  await expect(
+    page.getByText("+55 (11) 99000-0100", { exact: true }),
+  ).toBeVisible();
 
   const attachmentEvent = page.waitForEvent("download");
   await page.getByRole("button", { name: "Baixar anexo" }).click();

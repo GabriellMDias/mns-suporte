@@ -125,6 +125,10 @@
           "description": "Allows offering new static troubleshooting suggestions.",
           "classification": "INTERNAL"
         },
+        "public_reply_template_enabled": {
+          "description": "Allows the approved public reply notification outside the WhatsApp service window.",
+          "classification": "INTERNAL"
+        },
         "revision": {
           "description": "Monotonic settings revision used for optimistic writes.",
           "classification": "INTERNAL"

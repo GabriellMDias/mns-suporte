@@ -3,6 +3,7 @@ import { Value } from "typebox/value";
 import type { Database } from "../../database.js";
 import {
   directoryClosureOptedOut,
+  isPublicReplyTemplateEnabled,
   readCustomerWindow,
 } from "./closure-preferences.js";
 import { Prisma } from "../../generated/prisma/client.js";
@@ -66,6 +67,7 @@ export async function dispatchNextWhatsAppReply(
       | "whatsAppClosurePreference"
       | "whatsAppDirectoryNoticePreference"
       | "whatsAppInboundMessage"
+      | "whatsAppOperationalSettings"
     >,
   businessPhoneId: string,
   send: SendReply,
@@ -219,8 +221,10 @@ export async function dispatchNextWhatsAppReply(
     if (
       !valid ||
       (payload.closure && !consent) ||
+      (payload.closure?.followupNotice &&
+        !(await isPublicReplyTemplateEnabled(store))) ||
       (payload.closure &&
-        !payload.closure.event &&
+        (!payload.closure.event || payload.closure.followupNotice) &&
         (await directoryClosureOptedOut(store, payload.requiredGlpiUserId))) ||
       expiresAt <= clock()
     ) {

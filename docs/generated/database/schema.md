@@ -91,6 +91,7 @@ Lifecycle: Kept while the installation uses the configuration. Protected by revi
 | `intake_enabled` | `boolean` | no | `true` | INTERNAL | Allows starting new ticket drafts. | — | — |
 | `guidance_enabled` | `boolean` | no | `true` | INTERNAL | Allows offering new static troubleshooting suggestions. | — | — |
 | `revision` | `integer` | no | `0` | INTERNAL | Monotonic settings revision used for optimistic writes. | — | — |
+| `public_reply_template_enabled` | `boolean` | no | `false` | INTERNAL | Allows the approved public reply notification outside the WhatsApp service window. | — | — |
 
 ### Constraints and indexes
 
@@ -327,7 +328,7 @@ Lifecycle: Starts when an employee confirms a draft. Confirmed ticket creation c
 | `updated_at` | `timestamp(3) with time zone` | no | — | INTERNAL | Instant of the latest claim or durable progress transition. | — | — |
 | `closure_consent_id` | `uuid` | yes | — | INTERNAL | Active notice grant recorded when the employee confirmed the draft. | There was no eligible notice grant when this submission was queued. | — |
 | `closure_check_at` | `timestamp(3) with time zone` | yes | — | INTERNAL | Time of the next GLPI activity check or the deadline of its active claim. | The activity watch is unscheduled or retired. | — |
-| `notice_cursor` | `jsonb` | yes | — | INTERNAL | Last notified GLPI status, processed follow-up ID and observed closure time for the ticket activity watch. | The legacy closure watch has no activity baseline yet. | — |
+| `notice_cursor` | `jsonb` | yes | — | INTERNAL | Last notified GLPI status, separate full-reply and template-notice follow-up positions, and observed closure time for the ticket activity watch. | The legacy closure watch has no activity baseline yet. | — |
 | `support_session_id` | `uuid` | yes | — | INTERNAL | Support session associated with a confirmed draft. | The draft submission predates instrumented support sessions. | — |
 | `opened_at` | `timestamp(3) with time zone` | yes | — | INTERNAL | Time when the API committed confirmation of GLPI ticket creation. | The confirmation is missing or predates instrumentation. | — |
 
@@ -414,7 +415,7 @@ Lifecycle: Enqueued before dispatch. Retried only after an explicit provider thr
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `id` | `uuid` | no | — | INTERNAL | Caller-assigned immutable UUID for one reply intent and the opaque identifier echoed by Meta on delivery callbacks. | — | — |
 | `business_phone_id` | `text` | no | — | INTERNAL | Meta business phone number ID that owns and sends the reply. | — | — |
-| `payload` | `jsonb` | no | — | RESTRICTED | Immutable destination, validated text or interactive content and optional verified identity and notice consent requirements. | — | — |
+| `payload` | `jsonb` | no | — | RESTRICTED | Immutable destination, validated text or interactive content, and optional notice parameters and verified identity or consent requirements. | — | — |
 | `state` | `"WhatsAppOutboundState"` | no | `'PENDING'::"WhatsAppOutboundState"` | INTERNAL | Current queue, provider acceptance or delivery evidence state. | — | — |
 | `expires_at` | `timestamp(3) with time zone` | no | — | INTERNAL | Last allowed dispatch deadline under the reply's service window or utility notice lifetime. | — | UTC instant |
 | `available_at` | `timestamp(3) with time zone` | no | `CURRENT_TIMESTAMP` | INTERNAL | Earliest eligible time for the next dispatch attempt. | — | UTC instant |

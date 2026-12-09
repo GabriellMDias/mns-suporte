@@ -24,6 +24,10 @@ const emailRow = Type.Object({
   ...activeUser,
   "5": Type.Union([Type.String(), Type.Array(Type.String())]),
 });
+const userEmailRow = Type.Object({
+  "2": nonnegativeInteger,
+  "5": Type.Optional(Type.Union([emailRow.properties["5"], Type.Null()])),
+});
 const phoneOptionIds = ["6", "10", "11"] as const;
 const contactFields = ["phone", "phone2", "mobile"] as const;
 const phoneValue = Type.Union([Type.String(), Type.Null()]);
@@ -77,6 +81,39 @@ export function directoryQuery(
     order: "ASC",
     range: start + "-" + (start + pageSize - 1),
   });
+}
+
+export function userEmailsQuery(userIds: readonly number[]) {
+  const query = new URLSearchParams({
+    "forcedisplay[0]": "2",
+    "forcedisplay[1]": "5",
+    is_deleted: "false",
+    range: "0-" + (userIds.length - 1),
+  });
+  for (const [index, userId] of userIds.entries()) {
+    const criterion = "criteria[" + index + "]";
+    if (index > 0) query.set(criterion + "[link]", "OR");
+    query.set(criterion + "[field]", "2");
+    query.set(criterion + "[searchtype]", "equals");
+    query.set(criterion + "[value]", String(userId));
+  }
+  return query;
+}
+
+export function readUserEmailCandidates(
+  payload: unknown,
+  userIds: readonly number[],
+) {
+  const page = readSearchPage(payload, 0, userIds.length);
+  const candidates = new Map<number, string[]>();
+  for (const row of page?.rows ?? []) {
+    if (!Value.Check(userEmailRow, row)) continue;
+    const id = positiveId(row["2"]);
+    if (!id || !userIds.includes(id)) continue;
+    const emails = row["5"];
+    if (emails) candidates.set(id, Array.isArray(emails) ? emails : [emails]);
+  }
+  return candidates;
 }
 
 export function phoneDirectoryQuery(
