@@ -66,6 +66,13 @@ const payloadSchema = Type.Object(
                 "^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$",
             }),
           ),
+          fallbackPhones: Type.Optional(
+            Type.Array(Type.String({ pattern: "^[1-9][0-9]{5,14}$" }), {
+              maxItems: 2,
+              uniqueItems: true,
+            }),
+          ),
+          failedDeliveryId: Type.Optional(deliveryIdSchema),
           ticketId: glpiIdentifier,
           details: Type.Optional(
             Type.Object(
@@ -131,13 +138,26 @@ export function isOutboundPayload(
   )
     return false;
   if (payload.closure) {
-    const { consentId, directoryClosedAt, details, event, followupNotice } =
-      payload.closure;
+    const {
+      consentId,
+      directoryClosedAt,
+      details,
+      event,
+      followupNotice,
+      fallbackPhones,
+      failedDeliveryId,
+    } = payload.closure;
     if (followupNotice && (event !== "followup" || details)) return false;
     if (directoryClosedAt !== undefined) {
-      if (consentId || event || !details || payload.recipient.kind !== "phone")
+      if (
+        consentId ||
+        event ||
+        !details ||
+        payload.recipient.kind !== "phone" ||
+        fallbackPhones?.includes(payload.recipient.value)
+      )
         return false;
-    } else if (!consentId) return false;
+    } else if (!consentId || fallbackPhones || failedDeliveryId) return false;
   }
   const validText = (text: string) =>
     Boolean(text.trim()) && text.isWellFormed() && !text.includes("\u0000");

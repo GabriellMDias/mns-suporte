@@ -534,7 +534,9 @@ it("discovers new closures of standalone GLPI tickets, honors opt-outs, and dedu
           requesterIds: [noWhatsAppAccount, optedOut],
         }),
       ),
-      readClosurePhone: vi.fn(() => Promise.resolve("5511990000100")),
+      readClosurePhones: vi.fn(() =>
+        Promise.resolve(["5511990000100", "5511990000101"]),
+      ),
       readClosureSolution: vi.fn(() =>
         Promise.resolve({
           statusAuthor: "Bruno",

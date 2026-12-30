@@ -4,6 +4,15 @@
     "title": "Tracing",
     "group": "Reliability",
     "kind": "repository",
+    "heading": "Tracing",
+    "anchor": "tracing",
+    "text": "Tracing\nThis policy owns causal spans, context propagation, sampling, and tracing safety. [Observability](observability.md) owns the cross-signal model; [redaction](../security/telemetry-redaction.md) owns collection restrictions. A trace explains where execution/time/failure flowed, not every function call or all application data.\n"
+  },
+  {
+    "id": "repository/docs/reliability/tracing",
+    "title": "Tracing",
+    "group": "Reliability",
+    "kind": "repository",
     "heading": "Current implementation and accepted direction",
     "anchor": "current-implementation-and-accepted-direction",
     "text": "Current implementation and accepted direction\n[ADR-0010](../adr/0010-establish-observability-logging-tracing-metrics-and-error-reporting-strategy.md) selects OpenTelemetry, W3C Trace Context, and OTLP. The API [telemetry bootstrap](../../apps/api/src/telemetry.ts) registers HTTP/Fastify instrumentation before application composition, uses a configurable ratio sampler, and exports through an allowlisting wrapper. Without an OTLP endpoint spans are discarded. The exporter currently normalizes names to `http.request` and removes events/links; only its declared HTTP/protocol attributes survive export. Do not assume newly added semantic spans, links, or exception events will be retained without changing/testing that boundary.\nPrisma instrumentation is registered before application composition, and active trace/span IDs enter structured logs. The exporter normalizes Prisma spans to `db.operation` and strips SQL, bind values, events, links, and unallowlisted attributes. A Collector is preferred where justified, not mandatory; backend, tail sampling, deployed retention, and client instrumentation are separate decisions. This policy does not require a vendor or deployed collector.\n"

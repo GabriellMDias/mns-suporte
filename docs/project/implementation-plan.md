@@ -45,6 +45,7 @@ The V1 denominator is the number of rows in [V1 work](#v1-work). Count a row as 
 
 - The menu, successful verification, and closure notices can greet verified requesters by their GLPI first name. The sender supports the personalized four-parameter utility template, with activation under PJ-18.
 - The console can enable the approved public reply template outside the WhatsApp service window. The worker keeps the notification and full-reply cursors separately so that a requester can receive the public text after responding. [Closure worker tests](../../apps/api/test/whatsapp/closure.test.ts) cover the notification and resumed delivery. Live activation remains under PJ-18.
+- Directory closure notices advance to the next eligible GLPI phone only after a confirmed recipient delivery failure. [Outbox coverage](../../apps/api/test/whatsapp/outbox.test.ts) verifies exhaustion and duplicate failure callbacks.
 
 - PJ-03 was the generic first module. PJ-06 through PJ-15 replace it with independently verifiable product capabilities.
 - PJ-04 remains outside V1. The web shell already provides the local documentation portal and is available for a future operator interface.
