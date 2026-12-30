@@ -502,7 +502,11 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
     return { solution: publicText(active?.content) };
   }
 
-  async function readPreferredUserPhone(userId: number, signal: AbortSignal) {
+  async function readUserClosurePhones(
+    userId: number,
+    signal: AbortSignal,
+    selection: "all" | "first" | { phone: string },
+  ) {
     const reply = await run(
       {
         path: `User/${userId}`,
@@ -516,13 +520,18 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
       reply.status === 200 && readPhoneContact(reply.body, userId);
     if (!contact) return undefined;
     if (!contact.active) return null;
+    const phones: string[] = [];
     for (const phone of contact.phones) {
+      if (typeof selection === "object" && phone !== selection.phone) continue;
       const match = await searchDirectoryPhone(phone, false, signal);
       if (match.kind === "unavailable" || match.kind === "not_found")
         return undefined;
-      if (match.kind === "found" && match.userId === userId) return phone;
+      if (match.kind === "found" && match.userId === userId) {
+        phones.push(phone);
+        if (selection === "first") break;
+      }
     }
-    return null;
+    return phones.length ? phones : null;
   }
 
   function isCurrentClosure(
@@ -801,9 +810,19 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
     },
 
     async readClosurePhone(this: void, userId: number, signal: AbortSignal) {
-      return readPreferredUserPhone(
+      const phones = await readUserClosurePhones(
         userId,
         AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+        "first",
+      );
+      return phones ? phones[0] : phones;
+    },
+
+    async readClosurePhones(this: void, userId: number, signal: AbortSignal) {
+      return readUserClosurePhones(
+        userId,
+        AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+        "all",
       );
     },
 
@@ -823,7 +842,7 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
       const [ticket, requesterIds, currentPhone] = await Promise.all([
         readTicketSnapshot(event.id, budget),
         readRequesterIds(event.id, budget),
-        readPreferredUserPhone(userId, budget),
+        readUserClosurePhones(userId, budget, { phone }),
       ]);
       if (
         ticket === null ||
@@ -838,7 +857,7 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
         currentPhone === undefined
       )
         return undefined;
-      return currentPhone === phone;
+      return currentPhone.includes(phone);
     },
 
     async readOwnedTickets(

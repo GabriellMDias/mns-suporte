@@ -1546,8 +1546,8 @@
       { "file": "search/0007.json", "count": 104, "kinds": ["repository"] },
       { "file": "search/0008.json", "count": 117, "kinds": ["repository"] },
       { "file": "search/0009.json", "count": 97, "kinds": ["repository"] },
-      { "file": "search/0010.json", "count": 89, "kinds": ["repository"] },
-      { "file": "search/0011.json", "count": 100, "kinds": ["repository"] },
+      { "file": "search/0010.json", "count": 88, "kinds": ["repository"] },
+      { "file": "search/0011.json", "count": 101, "kinds": ["repository"] },
       { "file": "search/0012.json", "count": 57, "kinds": ["repository"] }
     ],
     "count": 1080

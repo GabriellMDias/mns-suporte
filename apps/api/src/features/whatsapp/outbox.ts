@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { Value } from "typebox/value";
 import type { Database } from "../../database.js";
@@ -20,6 +21,7 @@ import {
 
 type OutboxStore = Pick<Database, "whatsAppOutboundMessage">;
 const retryLimit = 4;
+const undeliverableRecipient = 131026;
 const indeterminateAfterMs = 30_000;
 
 export async function enqueueWhatsAppReply(
@@ -59,6 +61,42 @@ export async function enqueueWhatsAppReply(
     throw new Error("Conflicting WhatsApp reply intent");
 }
 
+async function enqueueClosureFallback(
+  store: OutboxStore,
+  previous: {
+    id: string;
+    businessPhoneId: string;
+    expiresAt: Date;
+    payload: unknown;
+  },
+  now: Date,
+) {
+  const { payload } = previous;
+  if (
+    previous.expiresAt <= now ||
+    !isOutboundPayload(payload) ||
+    !payload.closure?.directoryClosedAt
+  )
+    return;
+  const [phone, ...fallbackPhones] = payload.closure.fallbackPhones ?? [];
+  if (!phone) return;
+
+  await enqueueWhatsAppReply(store, {
+    id: randomUUID(),
+    businessPhoneId: previous.businessPhoneId,
+    expiresAt: previous.expiresAt,
+    payload: {
+      ...payload,
+      recipient: { kind: "phone", value: phone },
+      closure: {
+        ...payload.closure,
+        fallbackPhones,
+        failedDeliveryId: previous.id,
+      },
+    },
+  });
+}
+
 export async function dispatchNextWhatsAppReply(
   store: OutboxStore &
     Pick<
@@ -68,6 +106,7 @@ export async function dispatchNextWhatsAppReply(
       | "whatsAppDirectoryNoticePreference"
       | "whatsAppInboundMessage"
       | "whatsAppOperationalSettings"
+      | "$transaction"
     >,
   businessPhoneId: string,
   send: SendReply,
@@ -141,6 +180,19 @@ export async function dispatchNextWhatsAppReply(
     payload.requiredGlpiUserId !== undefined
   ) {
     const { closure, recipient, requiredGlpiUserId: userId } = payload;
+    const previous = closure.failedDeliveryId
+      ? await queue.findUnique({
+          where: { id: closure.failedDeliveryId },
+          select: { state: true },
+        })
+      : null;
+    if (closure.failedDeliveryId && previous?.state !== "FAILED") {
+      await queue.updateMany({
+        where: finalizable,
+        data: { state: "EXPIRED" },
+      });
+      return true;
+    }
     const optedOut = await directoryClosureOptedOut(store, userId);
     const allowed =
       !optedOut && !!authorizeDirectoryClosure
@@ -253,9 +305,13 @@ export async function dispatchNextWhatsAppReply(
       });
       break;
     case "rejected":
-      await queue.updateMany({
-        where: finalizable,
-        data: { state: "FAILED", providerErrorCode: outcome.code },
+      await store.$transaction(async (tx) => {
+        const failed = await tx.whatsAppOutboundMessage.updateMany({
+          where: finalizable,
+          data: { state: "FAILED", providerErrorCode: outcome.code },
+        });
+        if (failed.count === 1 && outcome.code === undeliverableRecipient)
+          await enqueueClosureFallback(tx, candidate, clock());
       });
       break;
     case "expired":
@@ -310,6 +366,7 @@ export async function applyWhatsAppDeliveryStatuses(
       "en",
     ),
   );
+  const failedIds = new Set<string>();
   for (const {
     messageId,
     callbackId,
@@ -318,7 +375,8 @@ export async function applyWhatsAppDeliveryStatuses(
     errorCode,
     pricing,
   } of ordered) {
-    await store.whatsAppOutboundMessage.updateMany({
+    const changed = await store.whatsAppOutboundMessage.updateManyAndReturn({
+      select: { id: true },
       where: {
         businessPhoneId,
         attempts: { gt: 0 },
@@ -340,6 +398,8 @@ export async function applyWhatsAppDeliveryStatuses(
         providerErrorCode: state === "FAILED" ? (errorCode ?? null) : null,
       },
     });
+    if (state === "FAILED" && errorCode === undeliverableRecipient)
+      for (const { id } of changed) failedIds.add(id);
     if (state === "DELIVERED" || state === "READ") {
       await store.whatsAppOutboundMessage.updateMany({
         where: {
@@ -362,4 +422,10 @@ export async function applyWhatsAppDeliveryStatuses(
         });
     }
   }
+  if (!failedIds.size) return;
+  const failed = await store.whatsAppOutboundMessage.findMany({
+    where: { id: { in: [...failedIds] }, state: "FAILED" },
+  });
+  for (const previous of failed)
+    await enqueueClosureFallback(store, previous, new Date());
 }

@@ -14,7 +14,7 @@ type Directory = Pick<
   | "readRecentClosures"
   | "readClosureRecipients"
   | "readClosureSolution"
-  | "readClosurePhone"
+  | "readClosurePhones"
 > &
   Partial<Pick<ReturnType<typeof createGlpiClient>, "readUserFirstName">>;
 
@@ -91,12 +91,13 @@ export function createDirectoryClosureWorker(
           )
             continue;
           if (await directoryClosureOptedOut(store, userId)) continue;
-          const phone = await directory.readClosurePhone(userId, signal);
-          if (phone === undefined) {
+          const phones = await directory.readClosurePhones(userId, signal);
+          if (phones === undefined) {
             incomplete = true;
             continue;
           }
-          if (!phone) continue;
+          if (!phones?.length) continue;
+          const [phone, ...fallbackPhones] = phones;
           if (!solution) {
             const result = await directory.readClosureSolution(
               event.id,
@@ -132,6 +133,7 @@ export function createDirectoryClosureWorker(
                 closure: {
                   ticketId: event.id,
                   directoryClosedAt: event.closedAt,
+                  ...(fallbackPhones.length ? { fallbackPhones } : {}),
                   details: {
                     title,
                     solution,

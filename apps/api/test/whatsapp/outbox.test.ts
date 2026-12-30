@@ -273,3 +273,75 @@ it("persists reply intents, claims them once and reconciles signed delivery evid
     }
   });
 }, 120_000);
+
+it("tries each directory closure phone once after confirmed recipient failures", async () => {
+  await withMigratedDatabase(async (runtimeUrl) => {
+    const db = createDatabase(runtimeUrl);
+    const modules = activateModules(
+      apiModules,
+      { database: db, whatsappWebhook: webhookConfig },
+      "test",
+    );
+    const { app } = createApp(logger, undefined, { modules });
+    const phones = ["5511990000100", "5511990000101", "5511990000102"];
+    const id = randomUUID();
+    const authorize = vi
+      .fn<NonNullable<Parameters<typeof dispatchNextWhatsAppReply>[5]>>()
+      .mockResolvedValue(true);
+    const send = vi
+      .fn<SendReply>()
+      .mockResolvedValueOnce({ kind: "accepted", messageId: "wamid.directory" })
+      .mockResolvedValue({ kind: "rejected", code: 131026 });
+    const dispatch = () =>
+      dispatchNextWhatsAppReply(
+        db,
+        businessPhoneId,
+        send,
+        signal,
+        undefined,
+        authorize,
+      );
+    try {
+      await enqueueWhatsAppReply(db, {
+        id,
+        businessPhoneId,
+        expiresAt: new Date(Date.now() + 60_000),
+        payload: {
+          ...payload,
+          requiredGlpiUserId: 37,
+          closure: {
+            ticketId: 901,
+            directoryClosedAt: "2026-12-30 16:08:44",
+            details: { title: "Example", solution: "Resolved" },
+            fallbackPhones: phones.slice(1),
+          },
+        },
+      });
+      expect(await dispatch()).toBe(true);
+      expect(await dispatch()).toBe(false);
+      const failure = statusCallback({
+        id: "wamid.directory",
+        biz_opaque_callback_data: id,
+        status: "failed",
+        errors: [{ code: 131026 }],
+      });
+      for (let replay = 0; replay < 2; replay++)
+        expect((await app.inject(failure)).statusCode).toBe(200);
+
+      expect(await dispatch()).toBe(true);
+      expect(await dispatch()).toBe(true);
+      expect(await dispatch()).toBe(false);
+      expect(send.mock.calls.map(([, p]) => p.recipient.value)).toEqual(phones);
+      expect(authorize.mock.calls.map(([, , phone]) => phone)).toEqual(phones);
+      expect(
+        new Set(send.mock.calls.map(([deliveryId]) => deliveryId)).size,
+      ).toBe(3);
+      expect(
+        await db.whatsAppOutboundMessage.count({ where: { state: "FAILED" } }),
+      ).toBe(3);
+    } finally {
+      await app.close();
+      await db.$disconnect();
+    }
+  });
+}, 120_000);
