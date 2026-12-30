@@ -49,7 +49,8 @@ type CreateTicketResult =
 type MutationFailure = Exclude<CreateTicketResult, { kind: "created" }>;
 export type TicketActivity = {
   closedAt?: string;
-  followups: { id: number; text?: string }[];
+  statusAuthor?: string;
+  followups: { id: number; text?: string; author?: string }[];
   solution?: string;
 };
 type UploadResult = MutationFailure | { kind: "attached" };
@@ -533,6 +534,101 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
     );
   }
 
+  async function readUserFirstName(
+    this: void,
+    userId: number,
+    signal: AbortSignal,
+  ) {
+    if (!positiveId(userId)) return undefined;
+    const reply = await run(
+      {
+        path: `User/${userId}`,
+        query: new URLSearchParams({ get_hateoas: "false" }),
+      },
+      AbortSignal.any([signal, AbortSignal.timeout(3500)]),
+    );
+    const user = Type.Object({
+      id: Type.Unknown(),
+      firstname: Type.String(),
+    });
+    if (
+      reply.kind !== "response" ||
+      reply.status !== 200 ||
+      !Value.Check(user, reply.body) ||
+      positiveId(reply.body.id) !== userId
+    )
+      return undefined;
+    return reply.body.firstname
+      .trim()
+      .split(/\s+/u)[0]
+      .match(/^[\p{L}][\p{L}\p{M}'’-]{0,59}$/u)?.[0];
+  }
+
+  async function readStatusAuthor(
+    ticketId: number,
+    status: number,
+    closedAt: unknown,
+    signal: AbortSignal,
+  ) {
+    if (status === 6 && !Value.Check(glpiDateTime, closedAt)) return undefined;
+    const reply = await run(
+      {
+        path: `Ticket/${ticketId}`,
+        query: new URLSearchParams({ get_hateoas: "false", with_logs: "true" }),
+      },
+      signal,
+    );
+    const snapshot = Type.Object({
+      id: Type.Unknown(),
+      status: Type.Unknown(),
+      closedate: Type.Optional(Type.Unknown()),
+      _logs: Type.Union([
+        Type.Array(Type.Unknown()),
+        Type.Record(Type.String(), Type.Unknown()),
+      ]),
+    });
+    if (
+      reply.kind !== "response" ||
+      reply.status !== 200 ||
+      !Value.Check(snapshot, reply.body) ||
+      positiveId(reply.body.id) !== ticketId ||
+      positiveId(reply.body.status) !== status ||
+      (status === 6 && reply.body.closedate !== closedAt)
+    )
+      return undefined;
+    // GLPI search option 12 is the ticket status. Never infer the actor from the assignee or last editor.
+    const entry = Type.Object({
+      id: Type.Unknown(),
+      itemtype: Type.Literal("Ticket"),
+      items_id: Type.Unknown(),
+      id_search_option: Type.Unknown(),
+      new_value: Type.Optional(Type.Unknown()),
+      date_mod: Type.Optional(Type.Unknown()),
+      user_name: Type.Optional(Type.Unknown()),
+    });
+    let latestId = 0;
+    let actor: number | undefined;
+    for (const row of Object.values(reply.body._logs)) {
+      if (
+        !Value.Check(entry, row) ||
+        positiveId(row.items_id) !== ticketId ||
+        positiveId(row.id_search_option) !== 12
+      )
+        continue;
+      const id = positiveId(row.id);
+      if (!id) return undefined;
+      if (id <= latestId) continue;
+      latestId = id;
+      actor =
+        positiveId(row.new_value) === status &&
+        (status !== 6 || row.date_mod === closedAt) &&
+        typeof row.user_name === "string"
+          ? positiveId(row.user_name.match(/^[^()]+\(([0-9]+)\)$/u)?.[1])
+          : undefined;
+    }
+    return actor ? readUserFirstName(actor, signal) : undefined;
+  }
+
   function findActiveUserByPhone(
     this: void,
     phone: string,
@@ -544,31 +640,7 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
 
   return {
     findActiveUserByPhone,
-    async readUserFirstName(this: void, userId: number, signal: AbortSignal) {
-      if (!positiveId(userId)) return undefined;
-      const reply = await run(
-        {
-          path: `User/${userId}`,
-          query: new URLSearchParams({ get_hateoas: "false" }),
-        },
-        AbortSignal.any([signal, AbortSignal.timeout(3500)]),
-      );
-      const user = Type.Object({
-        id: Type.Unknown(),
-        firstname: Type.String(),
-      });
-      if (
-        reply.kind !== "response" ||
-        reply.status !== 200 ||
-        !Value.Check(user, reply.body) ||
-        positiveId(reply.body.id) !== userId
-      )
-        return undefined;
-      return reply.body.firstname
-        .trim()
-        .split(/\s+/u)[0]
-        .match(/^[\p{L}][\p{L}\p{M}'’-]{0,59}$/u)?.[0];
-    },
+    readUserFirstName,
     async readUserEmails(this: void, userIds: readonly number[]) {
       const emails = new Map<number, string>();
       if (
@@ -714,12 +786,18 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
       ticketId: number,
       solvedAt: unknown,
       signal: AbortSignal,
+      closedAt: string,
     ) {
-      return readAcceptedSolution(
+      const result = await readAcceptedSolution(
         ticketId,
         solvedAt,
         AbortSignal.any([signal, AbortSignal.timeout(8000)]),
       );
+      if (!result) return undefined;
+      return {
+        ...result,
+        statusAuthor: await readStatusAuthor(ticketId, 6, closedAt, signal),
+      };
     },
 
     async readClosurePhone(this: void, userId: number, signal: AbortSignal) {
@@ -828,6 +906,7 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
       status: number,
       afterFollowupId: number,
       signal: AbortSignal,
+      includeStatusAuthor = true,
     ): Promise<TicketActivity | undefined> {
       if (!positiveId(ticketId)) return undefined;
       const budget = AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
@@ -860,6 +939,7 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
             : [],
         ),
       );
+      const authors = new Map<number, number>();
       const followups: TicketActivity["followups"] = [];
       for (let page = 0; page < pageLimit; page++) {
         const offset = page * pageSize;
@@ -883,6 +963,7 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
           const id = positiveId(row.id)!;
           if (id <= afterFollowupId) continue;
           const author = positiveId(row.users_id);
+          if (author) authors.set(id, author);
           followups.push({
             id,
             text:
@@ -898,23 +979,36 @@ export function createGlpiClient(config: GlpiConfig, fetchGlpi = fetch) {
         if (page + 1 === pageLimit) return undefined;
       }
       followups.sort((left, right) => left.id - right.id);
-      if (status !== 6) return { followups };
-      const ticket = await readTicketSnapshot(ticketId, budget);
-      if (!ticket || positiveId(ticket.status) !== 6) return undefined;
-      const result = await readAcceptedSolution(
-        ticketId,
-        ticket.solvedate,
-        budget,
-      );
-      return (
-        result && {
-          followups,
-          ...result,
-          closedAt: Value.Check(glpiDateTime, ticket.closedate)
-            ? ticket.closedate
-            : undefined,
-        }
-      );
+      const activity: TicketActivity = { followups };
+      if (status === 6) {
+        const ticket = await readTicketSnapshot(ticketId, budget);
+        if (!ticket || positiveId(ticket.status) !== 6) return undefined;
+        const result = await readAcceptedSolution(
+          ticketId,
+          ticket.solvedate,
+          budget,
+        );
+        if (!result) return undefined;
+        activity.solution = result.solution;
+        if (Value.Check(glpiDateTime, ticket.closedate))
+          activity.closedAt = ticket.closedate;
+      }
+      // Optional attribution must not exhaust the budget for required activity reads.
+      if (includeStatusAuthor)
+        activity.statusAuthor = await readStatusAuthor(
+          ticketId,
+          status,
+          activity.closedAt,
+          budget,
+        );
+      const names = new Map<number, string | undefined>();
+      for (const item of followups.slice(0, 20)) {
+        const id = authors.get(item.id);
+        if (!item.text || !id || budget.aborted) continue;
+        if (!names.has(id)) names.set(id, await readUserFirstName(id, budget));
+        item.author = names.get(id);
+      }
+      return activity;
     },
 
     async verifyTicketDraftReference(

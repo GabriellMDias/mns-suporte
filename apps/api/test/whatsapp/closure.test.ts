@@ -324,7 +324,11 @@ it("queues a public reply, status change and full solution once", async () => {
       );
     const activity = vi.fn().mockImplementation(() =>
       Promise.resolve({
-        followups: [{ id: 8, text: "Dados recebidos." }, { id: 9 }],
+        statusAuthor: "Ana",
+        followups: [
+          { id: 8, author: "José", text: "Dados recebidos." },
+          { id: 9 },
+        ],
         ...(status === 6 ? { solution: "Relatório atualizado." } : {}),
       }),
     );
@@ -343,10 +347,12 @@ it("queues a public reply, status change and full solution once", async () => {
     expect(
       replies.find((reply) => reply.closure?.event === "followup")?.content
         .body,
-    ).toContain("Resposta da equipe de TI:\nDados recebidos.");
+    ).toContain("Resposta de José:\nDados recebidos.");
     expect(
       replies.find((reply) => reply.closure?.event === "status")?.content.body,
-    ).toContain("Status: Em atendimento");
+    ).toContain(
+      "Status: Em atendimento\nTítulo: Contrato de experiência\nStatus alterado por: Ana",
+    );
     for (const reply of replies)
       expect(reply.closure).toMatchObject({ consentId: grantId, ticketId });
     expect(await db.whatsAppOutboundMessage.count()).toBe(2);
@@ -359,7 +365,7 @@ it("queues a public reply, status change and full solution once", async () => {
       payload: {
         content: {
           type: "text",
-          body: "Atualização do seu chamado #781\n\nStatus: Fechado\nTítulo: Contrato de experiência\n\nSolução:\nRelatório atualizado.\n\nSeu chamado foi finalizado pela equipe de TI.",
+          body: "Atualização do seu chamado #781\n\nStatus: Fechado\nTítulo: Contrato de experiência\n\nSolução:\nRelatório atualizado.\n\nFechado por: Ana",
         },
       },
     });
@@ -531,6 +537,7 @@ it("discovers new closures of standalone GLPI tickets, honors opt-outs, and dedu
       readClosurePhone: vi.fn(() => Promise.resolve("5511990000100")),
       readClosureSolution: vi.fn(() =>
         Promise.resolve({
+          statusAuthor: "Bruno",
           solution: "Accepted solution",
         }),
       ),
@@ -568,6 +575,7 @@ it("discovers new closures of standalone GLPI tickets, honors opt-outs, and dedu
           ticketId: 901,
           details: {
             title: "Opened before the WhatsApp bot",
+            closedBy: "Bruno",
             solution: "Accepted solution",
           },
         },

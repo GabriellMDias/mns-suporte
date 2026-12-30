@@ -277,6 +277,7 @@ it.each([
           details: {
             firstName,
             title: "Impressora",
+            closedBy: "Ana",
             solution: "Reconfigurada",
           },
         },
@@ -293,7 +294,7 @@ it.each([
               { type: "text", text: greeting },
               { type: "text", text: "123" },
               { type: "text", text: "Impressora" },
-              { type: "text", text: "Reconfigurada" },
+              { type: "text", text: "Reconfigurada (Fechado por: Ana)" },
             ],
           },
         ],
