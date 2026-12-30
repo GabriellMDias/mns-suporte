@@ -184,6 +184,7 @@ export function createClosureWorker(
       ticket.status,
       cursor?.followupId ?? 0,
       signal,
+      cursor?.status !== ticket.status,
     );
     if (signal.aborted) return true;
     if (readActivity && !activity) {
@@ -349,6 +350,7 @@ export function createClosureWorker(
         ticketStatuses[ticket.status] +
         "\nTítulo: " +
         (title || "Sem título");
+      const closedBy = activity?.statusAuthor;
       const solution =
         activity?.solution ?? "Nenhuma solução foi registrada no GLPI.";
       const enqueue = async (
@@ -394,6 +396,7 @@ export function createClosureWorker(
                       details: {
                         title,
                         solution,
+                        ...(closedBy ? { closedBy } : {}),
                         ...(firstName ? { firstName } : {}),
                       },
                     }),
@@ -428,7 +431,11 @@ export function createClosureWorker(
         for (const item of followups) {
           if (item.text)
             await enqueue(
-              heading + "\n\nResposta da equipe de TI:\n" + item.text,
+              heading +
+                (item.author
+                  ? `\n\nResposta de ${item.author}:\n`
+                  : "\n\nResposta da equipe de TI:\n") +
+                item.text,
               "followup",
             );
         }
@@ -440,10 +447,16 @@ export function createClosureWorker(
               heading +
               "\n\nSolução:\n" +
               solution +
-              "\n\nSeu chamado foi finalizado pela equipe de TI.",
+              closureFooter(closedBy),
           );
         } else {
-          await enqueue(heading, "status");
+          await enqueue(
+            heading +
+              (activity?.statusAuthor
+                ? `\nStatus alterado por: ${activity.statusAuthor}`
+                : ""),
+            "status",
+          );
         }
       }
     });
@@ -459,4 +472,10 @@ export function closureTitle(title: string): string {
       .slice(0, 200)
       .toWellFormed() || "Sem título"
   );
+}
+
+export function closureFooter(closedBy?: string): string {
+  return closedBy
+    ? `\n\nFechado por: ${closedBy}`
+    : "\n\nSeu chamado foi finalizado pela equipe de TI.";
 }

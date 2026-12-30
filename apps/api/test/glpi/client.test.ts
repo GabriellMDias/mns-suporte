@@ -722,7 +722,34 @@ it("reads only eligible public ticket replies and the current accepted solution"
           content: "<p>Relat&oacute;rio atualizado</p>",
         },
       ]);
-    return Response.json({ id: 44, status: 6, solvedate });
+    if (url.pathname.endsWith("/User/52"))
+      return Response.json({ id: 52, firstname: "José Carlos" });
+    if (url.pathname.endsWith("/User/61"))
+      return Response.json({ id: 61, firstname: "Ana" });
+    const log = {
+      ...item,
+      date_mod: solvedate,
+      id_search_option: "12",
+      new_value: "6",
+    };
+    return Response.json({
+      id: 44,
+      status: 6,
+      solvedate,
+      closedate: solvedate,
+      _logs: url.searchParams.get("with_logs")
+        ? {
+            9: { ...log, id: 9, user_name: "Silva Ana (61)" },
+            8: { ...log, id: 8, user_name: "Carlos José (52)" },
+            10: {
+              ...log,
+              id: 10,
+              id_search_option: 1,
+              user_name: "Carlos José (52)",
+            },
+          }
+        : undefined,
+    });
   };
   const fetchGlpi: typeof fetch = (...args) =>
     Promise.resolve(provider(...args));
@@ -734,13 +761,57 @@ it("reads only eligible public ticket replies and the current accepted solution"
   );
   expect(result).toEqual({
     followups: [
-      { id: 4, text: "First & second\nDone." },
+      { id: 4, author: "José", text: "First & second\nDone." },
       { id: 5 },
       { id: 6 },
       { id: 7, text: "Another technician" },
     ],
+    closedAt: solvedate,
+    statusAuthor: "Ana",
     solution: "Relatório atualizado",
   });
+});
+
+it.each([
+  { user_name: "cron" },
+  { user_name: "Silva Ana (61)", date_mod: "2026-11-25 10:00:00" },
+  { user_name: "Silva Ana (61) impersonated by José (52)" },
+  { user_name: null },
+])("omits uncertain closure attribution for %o", async (latest) => {
+  const closedAt = "2026-11-26 11:00:00";
+  const log = {
+    itemtype: "Ticket",
+    items_id: 44,
+    id_search_option: 12,
+    new_value: 6,
+    date_mod: closedAt,
+  };
+  const provider = (input: Parameters<typeof fetch>[0]) => {
+    const url = requestUrl(input);
+    if (url.pathname.endsWith("/initSession"))
+      return Response.json({ session_token: "test-session" });
+    if (url.pathname.endsWith("/ITILSolution")) return Response.json([]);
+    if (url.pathname.includes("/User/"))
+      return Response.json({
+        id: Number(url.pathname.split("/").at(-1)),
+        firstname: "Ana",
+      });
+    return Response.json({
+      id: 44,
+      status: 6,
+      closedate: closedAt,
+      _logs: [
+        { ...log, id: 2, ...latest },
+        { ...log, id: 1, user_name: "Silva Ana (61)" },
+      ],
+    });
+  };
+  const client = createGlpiClient(config, (input) =>
+    Promise.resolve(provider(input)),
+  );
+  expect(
+    await client.readClosureSolution(44, undefined, ticketSignal, closedAt),
+  ).toEqual({ solution: undefined, statusAuthor: undefined });
 });
 
 it("chooses Phone, then Phone 2, then Mobile for closure and rejects a shared contact", async () => {

@@ -14,6 +14,8 @@ The authorized pilot callback and account subscription passed verification, and 
 
 ## PH-08
 
+- [ ] **Verify attribution during the next authorized pilot.** Confirm that the integration account can read ticket history and that the delivered closure identifies the person who closed the ticket when the solution author differs.
+
 - [x] **Authorize the synthetic GLPI ticket and its status transitions.**
 
 **Status** Completed for the production GLPI pilot. **Owner** MNS GLPI administrator and approved requester.

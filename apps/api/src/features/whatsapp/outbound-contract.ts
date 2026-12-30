@@ -70,6 +70,9 @@ const payloadSchema = Type.Object(
           details: Type.Optional(
             Type.Object(
               {
+                closedBy: Type.Optional(
+                  Type.String({ minLength: 1, maxLength: 60 }),
+                ),
                 firstName: Type.Optional(
                   Type.String({ minLength: 1, maxLength: 60 }),
                 ),

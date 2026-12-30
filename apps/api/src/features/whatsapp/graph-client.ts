@@ -64,6 +64,8 @@ function messageRequest(
   const { recipient, content } = payload;
   const personalized = templateName === personalizedClosureTemplateName;
   const firstName = payload.closure?.details?.firstName;
+  const closedBy = payload.closure?.details?.closedBy;
+  const attribution = closedBy ? ` (Fechado por: ${closedBy})` : "";
   const publicReply = payload.closure?.followupNotice;
   const address =
     recipient.kind === "phone"
@@ -112,11 +114,12 @@ function messageRequest(
                             },
                             {
                               type: "text",
-                              text: templateText(
-                                payload.closure.details?.solution ?? "",
-                                650,
-                                "Solução indisponível neste aviso.",
-                              ),
+                              text:
+                                templateText(
+                                  payload.closure.details?.solution ?? "",
+                                  650 - attribution.length,
+                                  "Solução indisponível neste aviso.",
+                                ) + attribution,
                             },
                           ]
                         : []),

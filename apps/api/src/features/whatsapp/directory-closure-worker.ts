@@ -5,7 +5,7 @@ import {
   directoryClosureOptedOut,
   directoryClosureNoticeId,
 } from "./closure-preferences.js";
-import { closureTitle } from "./closure-worker.js";
+import { closureFooter, closureTitle } from "./closure-worker.js";
 import { enqueueWhatsAppReply } from "./outbox.js";
 
 const noticeLifetimeMs = 48 * 60 * 60_000;
@@ -74,6 +74,7 @@ export function createDirectoryClosureWorker(
         const expiresAt = new Date(
           Date.parse(event.closedAt.replace(" ", "T") + "Z") + noticeLifetimeMs,
         );
+        let closedBy: string | undefined;
         let solution: string | undefined;
         for (const userId of ticket.requesterIds) {
           const id = directoryClosureNoticeId(
@@ -101,11 +102,13 @@ export function createDirectoryClosureWorker(
               event.id,
               ticket.solvedAt,
               signal,
+              event.closedAt,
             );
             if (!result) {
               incomplete = true;
               break;
             }
+            closedBy = result.statusAuthor;
             solution =
               result.solution ?? "Nenhuma solução foi registrada no GLPI.";
           }
@@ -124,7 +127,7 @@ export function createDirectoryClosureWorker(
                   type: "text",
                   body:
                     (firstName ? `Olá, ${firstName}!\n\n` : "") +
-                    `Atualização do seu chamado #${event.id}\n\nStatus: Fechado\nTítulo: ${title}\n\nSolução:\n${solution}\n\nSeu chamado foi finalizado pela equipe de TI.`,
+                    `Atualização do seu chamado #${event.id}\n\nStatus: Fechado\nTítulo: ${title}\n\nSolução:\n${solution}${closureFooter(closedBy)}`,
                 },
                 closure: {
                   ticketId: event.id,
@@ -132,6 +135,7 @@ export function createDirectoryClosureWorker(
                   details: {
                     title,
                     solution,
+                    ...(closedBy ? { closedBy } : {}),
                     ...(firstName ? { firstName } : {}),
                   },
                 },
